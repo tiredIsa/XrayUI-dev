@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <!-- Plain net10.0 (no -windows TFM, no WinUI): parsing, serialization and
@@ -56,19 +56,27 @@
     <Compile Include="..\Services\NodeLinkSerializer.cs" Link="Prod\Services\NodeLinkSerializer.cs" />
     <Compile Include="..\Services\ClashConfigParser.cs" Link="Prod\Services\ClashConfigParser.cs" />
     <Compile Include="..\Services\CustomRuleValueParser.cs" Link="Prod\Services\CustomRuleValueParser.cs" />
+    <Compile Include="..\Services\XrayConfigConstants.cs" Link="Prod\Services\XrayConfigConstants.cs" />
+    <Compile Include="..\Services\ConfigProfileJson.cs" Link="Prod\Services\ConfigProfileJson.cs" />
+    <!-- Exercise editor transitions with test doubles for storage, dialogs and WinUI types. -->
+    <Compile Include="..\ViewModels\ConfigProfileViewModel.cs" Link="Prod\ViewModels\ConfigProfileViewModel.cs" />
     <Compile Include="..\Services\LogLineParser.cs" Link="Prod\Services\LogLineParser.cs" />
     <Compile Include="..\Services\XhttpSettings.cs" Link="Prod\Services\XhttpSettings.cs" />
     <Compile Include="..\Services\EchSettings.cs" Link="Prod\Services\EchSettings.cs" />
     <Compile Include="..\Services\FinalmaskJson.cs" Link="Prod\Services\FinalmaskJson.cs" />
     <Compile Include="..\Services\SubscriptionFetcher.cs" Link="Prod\Services\SubscriptionFetcher.cs" />
     <Compile Include="..\Services\SubscriptionRefreshBatchRunner.cs" Link="Prod\Services\SubscriptionRefreshBatchRunner.cs" />
-    <Compile Include="..\Helpers\AppPaths.cs" Link="Prod\Helpers\AppPaths.cs" />
     <Compile Include="..\Helpers\JobObjectGuard.cs" Link="Prod\Helpers\JobObjectGuard.cs" />
+    <Compile Include="..\Services\BuiltXrayConfig.cs" Link="Prod\Services\BuiltXrayConfig.cs" />
     <Compile Include="..\Services\XrayReadySignal.cs" Link="Prod\Services\XrayReadySignal.cs" />
     <Compile Include="..\Services\XrayService.cs" Link="Prod\Services\XrayService.cs" />
     <Compile Include="..\Helpers\TrayIconInterop.cs" Link="Prod\Helpers\TrayIconInterop.cs" />
     <Compile Include="..\Services\TrayIconService.cs" Link="Prod\Services\TrayIconService.cs" />
     <None Include="..\Assets\engine\xray.exe" Link="Assets\engine\xray.exe" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\Services\JumpListRequest.cs" Link="Prod\Services\JumpListRequest.cs" />
+    <Compile Include="..\Services\RecentConnectionHistory.cs" Link="Prod\Services\RecentConnectionHistory.cs" />
+    <Compile Include="..\Services\RouteTestProtocol.cs" Link="Prod\Services\RouteTestProtocol.cs" />
+    <Compile Include="..\Helpers\CommandLineArguments.cs" Link="Prod\Helpers\CommandLineArguments.cs" />
   </ItemGroup>
 
 </Project>

@@ -69,11 +69,6 @@ public static class L
     public static string Share_Title    => Loc.GetString("Share_Title");
     public static string Share_CopyLink => Loc.GetString("Share_CopyLink");
 
-    // ── Startup dialog ─────────────────────────────────────────────────────
-    public static string Startup_Title       => Loc.GetString("Startup_Title");
-    public static string Startup_AutoStart   => Loc.GetString("Startup_AutoStart");
-    public static string Startup_AutoConnect => Loc.GetString("Startup_AutoConnect");
-
     // ── Edit server dialog (extras not in stash) ───────────────────────────
     public static string EditServer_SocksUsername        => Loc.GetString("EditServer_SocksUsername");
     public static string EditServer_EchPlaceholder       => Loc.GetString("EditServer_EchPlaceholder");
@@ -95,6 +90,7 @@ public static class L
     public static string ControlPanel_StatusNotRunning   => Loc.GetString("ControlPanel_StatusNotRunning");
     public static string ControlPanel_RoutingGlobal      => Loc.GetString("ControlPanel_RoutingGlobal");
     public static string ControlPanel_RoutingSmart       => Loc.GetString("ControlPanel_RoutingSmart");
+    public static string ControlPanel_RoutingCustom      => Loc.GetString("ControlPanel_RoutingCustom");
     public static string ControlPanel_UpdateFound        => Loc.GetString("ControlPanel_UpdateFound");
 
     // ── Error dialogs ──────────────────────────────────────────────────────
@@ -106,6 +102,45 @@ public static class L
     public static string Error_XrayReapplyFailed   => Loc.GetString("Error_XrayReapplyFailed");
     public static string Error_UpdateFailed        => Loc.GetString("Error_UpdateFailed");
     public static string Error_UpdaterLaunchFailed => Loc.GetString("Error_UpdaterLaunchFailed");
+
+    // ── Config profiles ──────────────────────────────────────────
+    // The window's own labels live on x:Uids (ConfigProfile_Header, _SlotTun, _SlotProxy,
+    // _Subtitle, _EnableTitle, _ResetBtn, _SaveBtn, _CloseBtn) and need no accessor here.
+    // The two formatted strings (ConfigProfile_ErrTunNameMismatch,
+    // ConfigProfile_WarnUnknownOutboundTag) go through Loc.Format, matching the split used by
+    // CustomRules_OpenEditorFailedMsg.
+    public static string ConfigProfile_Title                => Loc.GetString("ConfigProfile_Title");
+    public static string ConfigProfile_LoadFailed           => Loc.GetString("ConfigProfile_LoadFailed");
+    public static string ConfigProfile_ExternalChangeWarning => Loc.GetString("ConfigProfile_ExternalChangeWarning");
+    public static string ConfigProfile_SaveFailedTitle      => Loc.GetString("ConfigProfile_SaveFailedTitle");
+    public static string ConfigProfile_SettingsUnwritable   => Loc.GetString("ConfigProfile_SettingsUnwritable");
+    public static string ConfigProfile_Saved                => Loc.GetString("ConfigProfile_Saved");
+    public static string ConfigProfile_SavedInactive        => Loc.GetString("ConfigProfile_SavedInactive");
+    public static string ConfigProfile_ResetTitle           => Loc.GetString("ConfigProfile_ResetTitle");
+    public static string ConfigProfile_ResetMsg             => Loc.GetString("ConfigProfile_ResetMsg");
+    public static string ConfigProfile_PreviewStaleTitle    => Loc.GetString("ConfigProfile_PreviewStaleTitle");
+    public static string ConfigProfile_PreviewStaleMsg      => Loc.GetString("ConfigProfile_PreviewStaleMsg");
+    public static string ConfigProfile_PreviewTitle         => Loc.GetString("ConfigProfile_PreviewTitle");
+    public static string ConfigProfile_PreviewNoServer      => Loc.GetString("ConfigProfile_PreviewNoServer");
+    public static string ConfigProfile_DiscardTitle         => Loc.GetString("ConfigProfile_DiscardTitle");
+    public static string ConfigProfile_DiscardMsg           => Loc.GetString("ConfigProfile_DiscardMsg");
+    public static string ConfigProfile_OpenFolderTooltip    => Loc.GetString("ConfigProfile_OpenFolderTooltip");
+    public static string ConfigProfile_PreviewTooltip       => Loc.GetString("ConfigProfile_PreviewTooltip");
+    public static string ConfigProfile_EditorAutomationName => Loc.GetString("ConfigProfile_EditorAutomationName");
+
+    public static string ConfigProfile_ErrEmpty                 => Loc.GetString("ConfigProfile_ErrEmpty");
+    public static string ConfigProfile_ErrRootMustBeObject      => Loc.GetString("ConfigProfile_ErrRootMustBeObject");
+    public static string ConfigProfile_ErrOutboundsNotAllowed   => Loc.GetString("ConfigProfile_ErrOutboundsNotAllowed");
+    public static string ConfigProfile_ErrInboundsMissing       => Loc.GetString("ConfigProfile_ErrInboundsMissing");
+    public static string ConfigProfile_ErrTunInboundMissing     => Loc.GetString("ConfigProfile_ErrTunInboundMissing");
+    public static string ConfigProfile_ErrTunInboundNotAllowed  => Loc.GetString("ConfigProfile_ErrTunInboundNotAllowed");
+
+    public static string ConfigProfile_WarnNoSystemProxyInbound => Loc.GetString("ConfigProfile_WarnNoSystemProxyInbound");
+    public static string ConfigProfile_WarnNoAutoSystemRouting  => Loc.GetString("ConfigProfile_WarnNoAutoSystemRouting");
+
+    // settings.json failed to parse. Not profile-specific: Personalize shows it too.
+    public static string Settings_InvalidTitle => Loc.GetString("Settings_InvalidTitle");
+    public static string Settings_InvalidMsg   => Loc.GetString("Settings_InvalidMsg");
 
     // ── Startup / Update / TUN ─────────────────────────────────────────────
     public static string Startup_SetFailed => Loc.GetString("Startup_SetFailed");
@@ -146,6 +181,7 @@ public static class L
     public static string Personalize_ImportFailed          => Loc.GetString("Personalize_ImportFailed");
     public static string Personalize_ImportSuccess         => Loc.GetString("Personalize_ImportSuccess");
     public static string Personalize_ImportAdvancedSuffix  => Loc.GetString("Personalize_ImportAdvancedSuffix");
+    public static string Personalize_ImportProfilesSuffix => Loc.GetString("Personalize_ImportProfilesSuffix");
     public static string Personalize_PresetMissingTitle    => Loc.GetString("Personalize_PresetMissingTitle");
     public static string Personalize_PresetMissingMsg      => Loc.GetString("Personalize_PresetMissingMsg");
     public static string Personalize_ExportTooltip         => Loc.GetString("Personalize_ExportTooltip");
@@ -169,7 +205,15 @@ public static class L
     public static string Personalize_HotkeyRecorderPlaceholder => Loc.GetString("Personalize_HotkeyRecorderPlaceholder");
     public static string Personalize_HotkeyToggleAutomationName  => Loc.GetString("Personalize_HotkeyToggleAutomationName");
     public static string Personalize_HotkeyRestoreAutomationName => Loc.GetString("Personalize_HotkeyRestoreAutomationName");
+    public static string Personalize_HotkeyRoutingAutomationName => Loc.GetString("Personalize_HotkeyRoutingAutomationName");
     public static string Personalize_HotkeysDialogTitle         => Loc.GetString("Personalize_HotkeysDialogTitle");
+    public static string Personalize_ClearDataConfirmTitle      => Loc.GetString("Personalize_ClearDataConfirmTitle");
+    public static string Personalize_ClearDataConfirmMsg        => Loc.GetString("Personalize_ClearDataConfirmMsg");
+    public static string Personalize_ClearDataConfirmBtn        => Loc.GetString("Personalize_ClearDataConfirmBtn");
+    public static string Personalize_ClearDataFailed            => Loc.GetString("Personalize_ClearDataFailed");
+    public static string Personalize_ClearDataBlockedTitle      => Loc.GetString("Personalize_ClearDataBlockedTitle");
+    public static string Personalize_ClearDataBlockedMsg        => Loc.GetString("Personalize_ClearDataBlockedMsg");
+    public static string Personalize_ClearDataTooltip           => Loc.GetString("Personalize_ClearDataTooltip");
     public static string Error_ExportFailed                => Loc.GetString("Error_ExportFailed");
 
     // ── CustomRules / AddRule ──────────────────────────────────────────────
@@ -185,6 +229,7 @@ public static class L
     public static string AddRule_ErrorEmpty  => Loc.GetString("AddRule_ErrorEmpty");
     public static string AddRule_BrowseExe   => Loc.GetString("AddRule_BrowseExe");
     public static string AddRule_BrowseFolder => Loc.GetString("AddRule_BrowseFolder");
+    public static string AddRule_PickerWaiting => Loc.GetString("AddRule_PickerWaiting");
     public static string AddRule_PlaceholderDomain  => Loc.GetString("AddRule_PlaceholderDomain");
     public static string AddRule_PlaceholderIp      => Loc.GetString("AddRule_PlaceholderIp");
     public static string AddRule_PlaceholderProcess => Loc.GetString("AddRule_PlaceholderProcess");
@@ -197,7 +242,6 @@ public static class L
     public static string Log_Running       => Loc.GetString("Log_Running");
     public static string Log_NotRunning    => Loc.GetString("Log_NotRunning");
     public static string Log_PrivacyTitle  => Loc.GetString("Log_PrivacyTitle");
-    public static string Log_PrivacySaved  => Loc.GetString("Log_PrivacySaved");
     public static string Log_IpMask        => Loc.GetString("Log_IpMask");
     public static string Log_MaskOff       => Loc.GetString("Log_MaskOff");
     public static string Log_Level         => Loc.GetString("Log_Level");
@@ -208,6 +252,18 @@ public static class L
     public static string Log_Clear         => Loc.GetString("Log_Clear");
     public static string Log_PrivacyTooltip => Loc.GetString("Log_PrivacyTooltip");
 
+    // ── LogWindow route test (RouteTest_OutboundTag / _NoRuleMatched / _Failed take {0} — use
+    //    Loc.Format at the call site) ─────────────────────────────────────────
+    public static string RouteTest_Title             => Loc.GetString("RouteTest_Title");
+    public static string RouteTest_Placeholder       => Loc.GetString("RouteTest_Placeholder");
+    public static string RouteTest_Run               => Loc.GetString("RouteTest_Run");
+    public static string RouteTest_Proxy             => Loc.GetString("RouteTest_Proxy");
+    public static string RouteTest_Direct            => Loc.GetString("RouteTest_Direct");
+    public static string RouteTest_Block             => Loc.GetString("RouteTest_Block");
+    public static string RouteTest_NotRunning        => Loc.GetString("RouteTest_NotRunning");
+    public static string RouteTest_ApiOwnedByProfile => Loc.GetString("RouteTest_ApiOwnedByProfile");
+    public static string RouteTest_InvalidInput      => Loc.GetString("RouteTest_InvalidInput");
+
     // ── MainWindow / Tray ──────────────────────────────────────────────────
     public static string MainWindow_Title      => Loc.GetString("MainWindow_Title");
     public static string MainWindow_ToggleMini => Loc.GetString("MainWindow_ToggleMini");
@@ -217,6 +273,14 @@ public static class L
     public static string Tray_Exit             => Loc.GetString("Tray_Exit");
     // Tray_TooltipRunning is parameterized ("XrayUI - {0}") — use Loc.Format at the call site.
     public static string Tray_TooltipIdle      => Loc.GetString("Tray_TooltipIdle");
+    public static string TrayPanel_Connected   => Loc.GetString("TrayPanel_Connected");
+    public static string TrayPanel_OpenMain    => Loc.GetString("TrayPanel_OpenMain");
+
+    // ── Taskbar Jump List ──────────────────────────────────────────────────
+    public static string JumpList_Recent           => Loc.GetString("JumpList_Recent");
+    public static string JumpList_Title            => Loc.GetString("JumpList_Title");
+    public static string JumpList_ActivationFailed => Loc.GetString("JumpList_ActivationFailed");
+    public static string JumpList_Unavailable      => Loc.GetString("JumpList_Unavailable");
 
     // ── ServerList ─────────────────────────────────────────────────────────
     public static string ServerList_AllServers       => Loc.GetString("ServerList_AllServers");

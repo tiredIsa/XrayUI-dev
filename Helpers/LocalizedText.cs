@@ -14,5 +14,6 @@ public sealed class LocalizedText
         return new(() => Loc.Format(key, copy));
     }
     public static implicit operator LocalizedText(string value) => new(() => value);
+    public static LocalizedText operator +(LocalizedText left, LocalizedText right) => new(() => left.Value + right.Value);
     public override string ToString() => Value;
 }

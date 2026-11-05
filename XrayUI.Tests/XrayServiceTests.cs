@@ -101,7 +101,7 @@ public class XrayServiceTests : IDisposable
     public async Task FailedStart_PreservesCoreErrorAndAllowsNextStart()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Bundled core is a Windows executable.");
-        Assert.False(await _service.StartAsync(Config().Replace("socks", "unknown-test-protocol")));
+        Assert.False(await _service.StartAsync(Built(ConfigJson().Replace("socks", "unknown-test-protocol"))));
         Assert.False(_service.IsRunning);
         Assert.Contains("unknown-test-protocol", _service.LastError);
 
@@ -130,7 +130,11 @@ public class XrayServiceTests : IDisposable
         Assert.Contains(_service.GetLogBuffer(), line => line.Contains("exited with code", StringComparison.Ordinal));
     }
 
-    private static string Config()
+    private static BuiltXrayConfig Config() => Built(ConfigJson());
+
+    private static BuiltXrayConfig Built(string json) => new(json, null, null);
+
+    private static string ConfigJson()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();

@@ -16,6 +16,8 @@ namespace XrayUI.ViewModels
     public partial class MainViewModel : BaseViewModel
     {
         private readonly SettingsService _settings;
+        private readonly IDialogService _dialogs;
+        private readonly JumpListService _jumpList = new();
         private readonly StartupService _startupService;
         private readonly IUpdateService _updateService;
         private readonly DispatcherQueue? _uiDispatcher;
@@ -47,8 +49,11 @@ namespace XrayUI.ViewModels
         [NotifyPropertyChangedFor(nameof(FullModeVisibility))]
         public partial bool IsMiniMode { get; set; }
 
-        public string ActiveServerName =>
-            (ControlPanel.IsRunning ? _activeServer : ServerList.SelectedServer)?.Name ?? L.Main_NoSelection;
+        // The node the UI describes: the live one while connected, otherwise the list selection,
+        // whichever the start button would act on.
+        public ServerEntry? DisplayedServer => ControlPanel.IsRunning ? _activeServer : ServerList.SelectedServer;
+
+        public string ActiveServerName => DisplayedServer?.Name ?? L.Main_NoSelection;
 
         // Tray icon tooltip. Uses (IsRunning || IsReapplying) so it stays in the "running"
         // form across a node switch — IsReapplying brackets the stop→start gap (the same
@@ -80,6 +85,7 @@ namespace XrayUI.ViewModels
             IUpdateService  updateService)
         {
             _settings       = settings;
+            _dialogs        = dialogs;
             _startupService = startupService;
             _updateService  = updateService;
             _trafficStore = new TrafficMonitorStore(new TrafficMonitorOptions(
@@ -102,14 +108,17 @@ namespace XrayUI.ViewModels
 
             ServerList   = new ServerListViewModel(dialogs, settings, latencyProbe, realLatencyProbe);
             ServerDetail = new ServerDetailViewModel(latencyProbe, aiUnlockCheck);
-            ControlPanel = new ControlPanelViewModel(dialogs, settings, xray, tunService, startupService, updateService);
-            Personalize  = new PersonalizeViewModel(dialogs, settings);
+            ControlPanel = new ControlPanelViewModel(
+                dialogs, settings, xray, tunService, startupService, updateService, new ConfigProfileStore());
+            Personalize  = new PersonalizeViewModel(dialogs, settings, startupService);
 
             // Wire ControlPanel so it knows the current selected server
             ControlPanel.GetSelectedServer = () => ServerList.SelectedServer;
             ControlPanel.GetAllServers = () => ServerList.Servers;
             ControlPanel.CanStartSelectedServer = () => ServerList.CanRunSelectedServer;
+            ServerList.ServersChanged += (_, _) => _ = _jumpList.RefreshAsync(ServerList.Servers);
             ServerDetail.GetAllServers = () => ServerList.Servers;
+            ServerDetail.GetActiveLocalProxyPort = () => ControlPanel.ActiveLocalProxyPort;
             ServerDetail.ResolveGroupName = ServerList.GetGroupDisplayName;
             ServerDetail.OpenSubscriptions = ServerList.OpenSubscriptionsOnManagePageAsync;
             // A subscription rename/delete changes the detail pane's group label without touching
@@ -118,6 +127,7 @@ namespace XrayUI.ViewModels
             ServerList.IsConnectionBusy = () => ControlPanel.IsRunning || ControlPanel.IsReapplying
                 || ControlPanel.StartStopCommand.IsRunning;
             Personalize.IsProxyRunning = () => ControlPanel.IsRunning;
+            Personalize.GetActiveServerId = () => ControlPanel.ActiveServerId;
             // Live TUN state for the speed test's egress pin — settings.IsTunMode alone lags
             // the UI toggle and can survive a crash as a stale true (see IDialogService remarks).
             realLatencyProbe.IsTunActive = () => ControlPanel.IsRunning && ControlPanel.IsTunMode;
@@ -152,7 +162,7 @@ namespace XrayUI.ViewModels
 
         // ── Startup initialisation (call after Window is ready) ───────────────
 
-        public async Task InitializeAsync(bool isBootLaunch = false)
+        public async Task InitializeAsync(LaunchKind launchKind)
         {
             await new InitialImportService(_settings).ImportAsync();
 
@@ -171,6 +181,8 @@ namespace XrayUI.ViewModels
             ControlPanel.AllowLanConnections   = s.AllowLanConnections;
             ControlPanel.RoutingMode           = s.RoutingMode;
             ControlPanel.IsSystemProxyEnabled  = s.IsSystemProxyEnabled;
+            // Gates the gear items a config profile owns, and the "custom" routing label.
+            ControlPanel.ApplyConfigProfileState(s.UseTunConfigProfile, s.UseProxyConfigProfile);
             ControlPanel.InitializePersonalize(s);
             Personalize.LoadDisplayOptions(s);
             Personalize.LoadLanguage(s);
@@ -184,9 +196,8 @@ namespace XrayUI.ViewModels
             // Task Scheduler off the critical path: the ITaskService::Connect RPC can
             // take hundreds of ms at logon, and nothing below needs its result — a boot
             // launch proves the task exists (it started this process).
-            ControlPanel.IsStartupEnabled = s.IsStartupEnabled;
-            ControlPanel.IsAutoConnect    = s.IsAutoConnect;
-            _ = ReconcileStartupTaskAsync(s, isBootLaunch);
+            Personalize.LoadStartup(s);
+            _ = ReconcileStartupTaskAsync(s, isBootLaunch: launchKind == LaunchKind.Boot);
 
             // Translate the legacy name-based auto-connect setting to Id-based so users
             // don't lose their auto-connect target after upgrading.
@@ -200,11 +211,6 @@ namespace XrayUI.ViewModels
                 await _settings.SaveSettingsAsync(s);
             }
 
-            // Only auto-connect when the app was actually launched by the boot task
-            // (which passes --startup-minimized). Manual launches must not auto-connect.
-            // IsStartupEnabled is deliberately not consulted: the launch itself proves
-            // the task exists, and an external launcher passing our internal flag is
-            // opting into boot semantics.
             var updateResume = UpdateResume.Parse(Environment.GetCommandLineArgs());
             if (updateResume is not null)
             {
@@ -217,15 +223,29 @@ namespace XrayUI.ViewModels
                         await ControlPanel.StartStopCommand.ExecuteAsync(null);
                 }
             }
-            else if (isBootLaunch && s.IsAutoConnect)
-                await TryAutoConnectAsync(s);
+            else
+            {
+                // Boot launches (--startup-minimized) follow IsAutoConnect; IsStartupEnabled is
+                // deliberately not consulted: the launch itself proves the task exists, and an
+                // external launcher passing our internal flag is opting into boot semantics.
+                // Hand-opened launches follow their own IsAutoConnectOnOpen. The fork restores
+                // the last successful TUN/proxy mode, which may ask for elevation for TUN.
+                var autoConnect = launchKind switch
+                {
+                    LaunchKind.Boot       => s.IsAutoConnect,
+                    LaunchKind.ManualOpen => s.IsAutoConnectOnOpen,
+                    _                     => false,
+                };
+                if (autoConnect)
+                    await TryAutoConnectAsync(s);
+            }
 
             StartSubscriptionRefreshScheduler();
 
             // Fire-and-forget background tasks. Failures here must never block
             // startup or surface as dialogs (per the auto-update failure policy).
             _ = Task.Run(() => _updateService.CleanupOldStagingDirs());
-            QueueUpdateCheck(CurrentProxyUrl());
+            QueueUpdateCheck(ControlPanel.ActiveLocalProxyUrl);
         }
 
         /// <summary>
@@ -246,14 +266,14 @@ namespace XrayUI.ViewModels
                 // don't flip the toggle off or persist it.
                 if (isBootLaunch && !externalEnabled) return;
 
-                // The user changed the setting (startup dialog) while the RPC was in
+                // The user changed the setting (Personalize toggle) while the RPC was in
                 // flight; their gesture is newer ground truth than our sample.
                 if (s.IsStartupEnabled != persistedAtStart) return;
 
                 if (s.IsStartupEnabled == externalEnabled) return;
 
                 s.IsStartupEnabled = externalEnabled;
-                ControlPanel.IsStartupEnabled = externalEnabled;
+                Personalize.ApplyExternalStartupState(externalEnabled);
                 await _settings.SaveSettingsAsync(s);
             }
             catch (Exception ex)
@@ -339,9 +359,6 @@ namespace XrayUI.ViewModels
                 _uiDispatcher.TryEnqueue(StopTimer);
         }
 
-        private string? CurrentProxyUrl() =>
-            ControlPanel.IsRunning ? $"socks5://127.0.0.1:{ControlPanel.LocalPort}" : null;
-
         private void QueueUpdateCheck(string? proxyUrl)
         {
             if (_updateCheckQueued) return;
@@ -375,6 +392,30 @@ namespace XrayUI.ViewModels
                     _updateCheckQueued = false;
                 }
             });
+        }
+
+        public async Task ConnectFromJumpListAsync(JumpListRequest request, bool useDefaultMode)
+        {
+            ClosePersonalize();
+            ServerEntry? FindTarget() => ServerList.Servers.FirstOrDefault(
+                s => string.Equals(s.Id, request.ServerId, StringComparison.Ordinal));
+
+            if (FindTarget() is null)
+            {
+                await _dialogs.ShowErrorAsync(L.JumpList_Title, L.JumpList_Unavailable);
+                return;
+            }
+            if (useDefaultMode && (await _settings.LoadSettingsAsync()).IsFailedLoadFallback)
+            {
+                await _dialogs.ShowErrorAsync(L.Settings_InvalidTitle, L.Settings_InvalidMsg);
+                return;
+            }
+            await ControlPanel.ConnectFromJumpListAsync(request.ServerId, () =>
+            {
+                if (FindTarget() is not { } target) return false;
+                ServerList.RevealServer(target);
+                return true;
+            }, useDefaultMode);
         }
 
         private async Task TryAutoConnectAsync(AppSettings s)
@@ -459,6 +500,7 @@ namespace XrayUI.ViewModels
             if (e.PropertyName == nameof(ServerListViewModel.SelectedServer))
             {
                 ServerDetail.SelectedServer = ServerList.SelectedServer;
+                OnPropertyChanged(nameof(DisplayedServer));
                 OnPropertyChanged(nameof(ActiveServerName));
                 OnPropertyChanged(nameof(TrayTooltip));
                 ControlPanel.NotifyStartStopStateChanged();
@@ -487,8 +529,17 @@ namespace XrayUI.ViewModels
                 // logically active. Clear so the UI doesn't claim a stale Active state.
                 UpdateActiveServer(null);
                 ServerList.IsProxyRunning = ControlPanel.IsRunning;
+                OnPropertyChanged(nameof(DisplayedServer));
                 OnPropertyChanged(nameof(ActiveServerName));
                 OnPropertyChanged(nameof(TrayTooltip));
+
+                var s = await _settings.LoadSettingsAsync();
+                ControlPanel.LocalPort            = s.LocalMixedPort;
+                ControlPanel.AllowLanConnections  = s.AllowLanConnections;
+                ControlPanel.RoutingMode          = s.RoutingMode;
+                ControlPanel.IsSystemProxyEnabled = s.IsSystemProxyEnabled;
+                ControlPanel.ApplyConfigProfileState(s.UseTunConfigProfile, s.UseProxyConfigProfile);
+                ServerList.IsFilterPanelOpen      = s.OpenServerFilterPanelOnStartup;
             }
             catch (System.Exception ex)
             {
@@ -536,7 +587,11 @@ namespace XrayUI.ViewModels
                 return;
             }
 
-            if (e.PropertyName == nameof(ControlPanelViewModel.RoutingMode))
+            // MiniRoutingMode reads RoutingModeText, and a config profile moves that text
+            // without RoutingMode itself changing: ApplyConfigProfileState and the TUN slot
+            // switch raise only the derived property. Listening for RoutingMode alone left the
+            // mini view on Smart/Global while a custom profile was driving the config.
+            if (e.PropertyName == nameof(ControlPanelViewModel.RoutingModeText))
             {
                 OnPropertyChanged(nameof(MiniRoutingMode));
                 return;
@@ -549,8 +604,12 @@ namespace XrayUI.ViewModels
                 _trafficCollector.StartSession();
             else
                 _trafficCollector.StopSession();
-            UpdateActiveServer(isRunning ? ServerList.SelectedServer : null);
+            UpdateActiveServer(ControlPanel.ActiveServer);
+            // A successful connect is what the taskbar's recent list records.
+            if (isRunning)
+                _ = _jumpList.RefreshAsync(ServerList.Servers, ControlPanel.ActiveServerId);
             ServerList.IsProxyRunning = isRunning;
+            OnPropertyChanged(nameof(DisplayedServer));
             OnPropertyChanged(nameof(ActiveServerName));
             OnPropertyChanged(nameof(TrayTooltip));
             OnPropertyChanged(nameof(MiniIsRunning));
@@ -558,10 +617,10 @@ namespace XrayUI.ViewModels
             OnPropertyChanged(nameof(MiniDotVisibility));
             SwitchToSelectedServerCommand.NotifyCanExecuteChanged();
 
-            ServerDetail.OnProxyRunningChanged(isRunning, ControlPanel.LocalPort);
+            ServerDetail.OnProxyRunningChanged(isRunning);
 
             if (isRunning && !ControlPanel.IsUpdateAvailable)
-                QueueUpdateCheck(CurrentProxyUrl());
+                QueueUpdateCheck(ControlPanel.ActiveLocalProxyUrl);
         }
 
         public void StopTrafficCollection()

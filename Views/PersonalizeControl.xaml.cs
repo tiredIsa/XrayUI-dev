@@ -1,7 +1,7 @@
-using System;
+﻿using System;
+using System.IO;
 using Microsoft.UI.Xaml.Automation;
-using Windows.Storage;
-using Windows.Storage.Pickers;
+using Microsoft.Windows.Storage.Pickers;
 using XrayUI.Helpers;
 using XrayUI.Services;
 
@@ -17,14 +17,18 @@ namespace XrayUI.Views
         {
             this.InitializeComponent();
 
-            XrayUI.Helpers.LocalizationBindings.Bind(AppLanguageExpander, "AutomationProperties.SetName", () => AutomationProperties.SetName(AppLanguageExpander, L.Personalize_LanguageRegionExpanderAutomationName));
-            XrayUI.Helpers.LocalizationBindings.Bind(ExportPresetButton, "AutomationProperties.SetName", () => AutomationProperties.SetName(ExportPresetButton, L.Personalize_ExportTooltip));
-            XrayUI.Helpers.LocalizationBindings.Bind(ImportDropDownButton, "AutomationProperties.SetName", () => AutomationProperties.SetName(ImportDropDownButton, L.Personalize_ImportTooltip));
+            LocalizationBindings.Bind(AppLanguageExpander, "AutomationProperties.SetName", () => AutomationProperties.SetName(AppLanguageExpander, L.Personalize_LanguageRegionExpanderAutomationName));
+            LocalizationBindings.Bind(ExportPresetButton, "AutomationProperties.SetName", () => AutomationProperties.SetName(ExportPresetButton, L.Personalize_ExportTooltip));
+            LocalizationBindings.Bind(ImportDropDownButton, "AutomationProperties.SetName", () => AutomationProperties.SetName(ImportDropDownButton, L.Personalize_ImportTooltip));
+            LocalizationBindings.Bind(ClearDataButton, "AutomationProperties.SetName", () => AutomationProperties.SetName(ClearDataButton, L.Personalize_ClearDataTooltip));
+            LocalizationBindings.Bind(ClearDataButton, "ToolTipService.SetToolTip", () => ToolTipService.SetToolTip(ClearDataButton, L.Personalize_ClearDataTooltip));
 
-            XrayUI.Helpers.LocalizationBindings.Bind(ToggleHotkeyButton, "AutomationProperties.SetName", () => AutomationProperties.SetName(ToggleHotkeyButton, L.Personalize_HotkeyToggleAutomationName));
-            XrayUI.Helpers.LocalizationBindings.Bind(RestoreHotkeyButton, "AutomationProperties.SetName", () => AutomationProperties.SetName(RestoreHotkeyButton, L.Personalize_HotkeyRestoreAutomationName));
-            XrayUI.Helpers.LocalizationBindings.Bind(ToggleHotkeyButton, "ToolTipService.SetToolTip", () => ToolTipService.SetToolTip(ToggleHotkeyButton, L.Personalize_HotkeyRecordTooltip));
-            XrayUI.Helpers.LocalizationBindings.Bind(RestoreHotkeyButton, "ToolTipService.SetToolTip", () => ToolTipService.SetToolTip(RestoreHotkeyButton, L.Personalize_HotkeyRecordTooltip));
+            LocalizationBindings.Bind(ToggleHotkeyButton, "AutomationProperties.SetName", () => AutomationProperties.SetName(ToggleHotkeyButton, L.Personalize_HotkeyToggleAutomationName));
+            LocalizationBindings.Bind(RestoreHotkeyButton, "AutomationProperties.SetName", () => AutomationProperties.SetName(RestoreHotkeyButton, L.Personalize_HotkeyRestoreAutomationName));
+            LocalizationBindings.Bind(RoutingHotkeyButton, "AutomationProperties.SetName", () => AutomationProperties.SetName(RoutingHotkeyButton, L.Personalize_HotkeyRoutingAutomationName));
+            LocalizationBindings.Bind(ToggleHotkeyButton, "ToolTipService.SetToolTip", () => ToolTipService.SetToolTip(ToggleHotkeyButton, L.Personalize_HotkeyRecordTooltip));
+            LocalizationBindings.Bind(RestoreHotkeyButton, "ToolTipService.SetToolTip", () => ToolTipService.SetToolTip(RestoreHotkeyButton, L.Personalize_HotkeyRecordTooltip));
+            LocalizationBindings.Bind(RoutingHotkeyButton, "ToolTipService.SetToolTip", () => ToolTipService.SetToolTip(RoutingHotkeyButton, L.Personalize_HotkeyRecordTooltip));
         }
 
         private async void ExportPresetButton_Click(object sender, RoutedEventArgs e)
@@ -65,8 +69,12 @@ namespace XrayUI.Views
                 var result = await ViewModel.ConfirmAndImportPresetAsync();
                 if (result is null) return;
 
-                LocalizedText advanced = result.ImportedAdvancedRouting
-                    ? LocalizedText.Key("Personalize_ImportAdvancedSuffix") : "";
+                // Both extras share the format string's single trailing slot, so no new
+                // placeholder is needed for the second one.
+                LocalizedText advanced = (result.ImportedAdvancedRouting
+                        ? LocalizedText.Key("Personalize_ImportAdvancedSuffix") : "")
+                    + (result.ImportedProfiles > 0
+                        ? LocalizedText.Key("Personalize_ImportProfilesSuffix") : "");
                 ShowInfo(InfoBarSeverity.Success,
                     XrayUI.Helpers.LocalizedText.Key("Personalize_ImportSuccess"),
                     XrayUI.Helpers.LocalizedText.Format("Personalize_ImportSuccessMsg",
@@ -93,20 +101,19 @@ namespace XrayUI.Views
                     return;
                 }
 
-                var picker = new FileOpenPicker {
+                // Desktop picker (not Windows.Storage.Pickers): it returns a path and
+                // also works when the process is elevated after a TUN session.
+                var picker = new FileOpenPicker(ThemeHelper.MainWindow!.AppWindow.Id)
+                {
                     SuggestedStartLocation = PickerLocationId.ComputerFolder,
                 };
                 picker.FileTypeFilter.Add(".yaml");
                 picker.FileTypeFilter.Add(".yml");
 
-                // Unpackaged app: the picker must be associated with the host window's HWND.
-                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(ThemeHelper.MainWindow);
-                WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
-
                 var file = await picker.PickSingleFileAsync();
                 if (file is null) return;
 
-                var text = await FileIO.ReadTextAsync(file);
+                var text = await File.ReadAllTextAsync(file.Path);
                 var (imported, skipped) = await ViewModel.ImportClashConfigAsync(text);
 
                 if (imported == 0)
@@ -127,6 +134,34 @@ namespace XrayUI.Views
             }
         }
 
+        private async void ClearDataButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (!IsEnabled) return;
+            IsEnabled = false;
+            try
+            {
+                var result = await ViewModel.ConfirmAndResetAllDataAsync();
+                if (result == PersonalizeViewModel.ClearDataResult.BlockedByProxy)
+                {
+                    ShowInfo(InfoBarSeverity.Warning,
+                        L.Personalize_ClearDataBlockedTitle,
+                        L.Personalize_ClearDataBlockedMsg);
+                    return;
+                }
+                if (result != PersonalizeViewModel.ClearDataResult.Cleared) return;
+
+                App.Restart();
+            }
+            catch (Exception ex)
+            {
+                ShowInfo(InfoBarSeverity.Error, L.Personalize_ClearDataFailed, ex.Message);
+            }
+            finally
+            {
+                IsEnabled = true;
+            }
+        }
+
         private void ShowInfo(InfoBarSeverity severity, LocalizedText title, LocalizedText message)
         {
             OperationInfoBar.Severity = severity;
@@ -137,7 +172,9 @@ namespace XrayUI.Views
 
         private async void LanguageRestartButton_Click(object sender, RoutedEventArgs e)
         {
-            await ViewModel.ApplyPendingChangesAsync();
+            // Restarting after a refused save would bring the app back on the old language and
+            // region with no explanation. ApplyPendingChangesAsync has already said why.
+            if (!await ViewModel.ApplyPendingChangesAsync()) return;
             App.Restart();
         }
 
@@ -150,7 +187,9 @@ namespace XrayUI.Views
 
         private async void HotkeyButton_Click(object sender, RoutedEventArgs e)
         {
-            var id = ReferenceEquals(sender, ToggleHotkeyButton) ? GlobalHotkeyStore.ToggleId : GlobalHotkeyStore.RestoreId;
+            var id = ReferenceEquals(sender, ToggleHotkeyButton) ? GlobalHotkeyStore.ToggleId
+                : ReferenceEquals(sender, RestoreHotkeyButton) ? GlobalHotkeyStore.RestoreId
+                : GlobalHotkeyStore.RoutingId;
             var (mods, vk) = GlobalHotkeyStore.GetCombo(id);
             var result = await ViewModel.Dialogs.ShowHotkeyRecorderDialogAsync(XrayUI.Helpers.LocalizedText.Key("Personalize_HotkeysDialogTitle"), mods, vk);
             if (result is null) return; // cancelled — nothing touched

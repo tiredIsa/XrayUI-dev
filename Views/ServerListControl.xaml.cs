@@ -20,8 +20,20 @@ namespace XrayUI.Views
         public ServerListControl()
         {
             this.InitializeComponent();
-            Loaded += (_, _) => { ViewModel.GroupToggling += PrepareGroupToggle; ViewModel.PropertyChanged += OnModelChanged; QueueInitialScroll(); };
-            Unloaded += (_, _) => { ViewModel.GroupToggling -= PrepareGroupToggle; ViewModel.PropertyChanged -= OnModelChanged; _anchor = null; };
+            Loaded += (_, _) =>
+            {
+                ViewModel.GroupToggling += PrepareGroupToggle;
+                ViewModel.PropertyChanged += OnModelChanged;
+                ViewModel.RevealSelectionRequested += OnRevealSelectionRequested;
+                QueueInitialScroll();
+            };
+            Unloaded += (_, _) =>
+            {
+                ViewModel.GroupToggling -= PrepareGroupToggle;
+                ViewModel.PropertyChanged -= OnModelChanged;
+                ViewModel.RevealSelectionRequested -= OnRevealSelectionRequested;
+                _anchor = null;
+            };
             BrowserScroll.AnchorRequested += (_, e) => { if (_anchor is { IsLoaded: true } anchor && IsHeaderVisible(anchor)) e.Anchor = anchor; };
 
         }
@@ -30,6 +42,12 @@ namespace XrayUI.Views
         private bool _initialScrollDone;
         private void OnModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         { if (e.PropertyName == nameof(ServerListViewModel.SelectedServer)) QueueInitialScroll(); }
+
+        private void OnRevealSelectionRequested(object? sender, EventArgs e)
+        {
+            _initialScrollDone = false;
+            QueueInitialScroll();
+        }
         private void QueueInitialScroll()
         {
             if (_initialScrollDone || ViewModel.SelectedServer is not { } selected) return;

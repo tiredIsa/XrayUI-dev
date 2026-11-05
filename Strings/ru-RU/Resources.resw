@@ -350,9 +350,6 @@
   <data name="Log_PrivacyTitle" xml:space="preserve">
     <value>Конфиденциальность журнала</value>
   </data>
-  <data name="Log_PrivacySaved" xml:space="preserve">
-    <value>Сохранено. Настройки вступят в силу при следующем запуске TUN.</value>
-  </data>
   <data name="Log_PrivacyFailed" xml:space="preserve">
     <value>Не удалось сохранить: {0}</value>
   </data>
@@ -490,15 +487,6 @@
   </data>
   <data name="Share_NotSupportedMsg" xml:space="preserve">
     <value>Для протокола этого сервера нельзя создать ссылку для обмена.</value>
-  </data>
-  <data name="Startup_Title" xml:space="preserve">
-    <value>Автозапуск</value>
-  </data>
-  <data name="Startup_AutoStart" xml:space="preserve">
-    <value>Запускать при входе в систему</value>
-  </data>
-  <data name="Startup_AutoConnect" xml:space="preserve">
-    <value>Автоматически подключаться к последнему серверу</value>
   </data>
   <data name="Startup_SetFailed" xml:space="preserve">
     <value>Не удалось настроить автозапуск</value>
@@ -730,9 +718,6 @@
   </data>
   <data name="ControlPanel_NoProxyItem.Text" xml:space="preserve">
     <value>Не менять системный прокси</value>
-  </data>
-  <data name="ControlPanel_StartupItem.Text" xml:space="preserve">
-    <value>Автозапуск</value>
   </data>
   <data name="ControlPanel_RoutingSettingsItem.Text" xml:space="preserve">
     <value>Маршрутизация</value>
@@ -1509,4 +1494,92 @@
   <data name="Startup_TunNeedsAdmin" xml:space="preserve"><value>Для TUN нужны права администратора. Перезапустите приложение от имени администратора и повторите попытку.</value></data>
   <data name="Startup_SameAccountRequired" xml:space="preserve"><value>Подтвердите права для той же учётной записи Windows, в которой запущено приложение.</value></data>
   <data name="Startup_ConfigurationFailed" xml:space="preserve"><value>Не удалось настроить автозапуск Windows. Повторите настройку в приложении, запущенном от имени администратора.</value></data>
+  <data name="TrayPanel_Connected" xml:space="preserve"><value>Подключено</value></data>
+  <data name="TrayPanel_Title.Text" xml:space="preserve"><value>Быстрый доступ</value></data>
+  <data name="TrayPanel_OpenMain" xml:space="preserve"><value>Главное окно</value></data>
+  <data name="TrayPanel_RoutingSmart.Content" xml:space="preserve"><value>Умная</value></data>
+  <data name="TrayPanel_RoutingGlobal.Content" xml:space="preserve"><value>Глобальная</value></data>
+  <data name="TrayPanel_SystemProxyLabel.Text" xml:space="preserve"><value>Системный прокси</value></data>
+  <data name="TrayPanel_TunLabel.Text" xml:space="preserve"><value>TUN</value></data>
+  <data name="TrayPanel_NodeLabel.Text" xml:space="preserve"><value>Узел</value></data>
+  <data name="ConfigProfile_Header.Text" xml:space="preserve"><value>Профили конфигурации</value></data>
+  <data name="ConfigProfile_SlotTun.Content" xml:space="preserve"><value>Режим TUN</value></data>
+  <data name="ConfigProfile_SlotProxy.Content" xml:space="preserve"><value>Системный прокси</value></data>
+  <data name="ConfigProfile_Subtitle.Text" xml:space="preserve"><value>Не добавляйте outbounds: они формируются из узла, выбранного в списке серверов.</value></data>
+  <data name="ConfigProfile_EnableTitle.Text" xml:space="preserve"><value>Использовать свой конфиг</value></data>
+  <data name="ConfigProfile_ResetBtn.Content" xml:space="preserve"><value>Сбросить по умолчанию</value></data>
+  <data name="ConfigProfile_SaveBtn.Content" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="ConfigProfile_CloseBtn.Content" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="ConfigProfile_Title" xml:space="preserve"><value>Профили конфигурации</value></data>
+  <data name="ConfigProfile_ExternalChangeWarning" xml:space="preserve"><value>В редакторе есть несохранённые изменения, поэтому файл не перезагружен. Сохранение перезапишет файл на диске.</value></data>
+  <data name="ConfigProfile_LoadFailed" xml:space="preserve"><value>Не удалось прочитать профиль. Проверьте файл в папке профилей.</value></data>
+  <data name="ConfigProfile_SaveFailedTitle" xml:space="preserve"><value>Не удалось сохранить профиль</value></data>
+  <data name="ConfigProfile_SettingsUnwritable" xml:space="preserve"><value>Не удалось разобрать settings.json, поэтому сохранение приостановлено, чтобы не перезаписать его. Исправьте файл и повторите.</value></data>
+  <data name="ConfigProfile_SavedInactive" xml:space="preserve"><value>Сохранено.</value></data>
+  <data name="ConfigProfile_Saved" xml:space="preserve"><value>Сохранено. Применится при следующем подключении.</value></data>
+  <data name="ConfigProfile_ResetTitle" xml:space="preserve"><value>Сбросить конфиг по умолчанию?</value></data>
+  <data name="ConfigProfile_ResetMsg" xml:space="preserve"><value>Заменит текущий текст. На диск ничего не записывается до сохранения.</value></data>
+  <data name="ConfigProfile_PreviewStaleTitle" xml:space="preserve"><value>Сначала сохраните</value></data>
+  <data name="ConfigProfile_PreviewStaleMsg" xml:space="preserve"><value>Предпросмотр строится по сохранённому профилю, поэтому несохранённые правки в нём не отразятся.</value></data>
+  <data name="ConfigProfile_PreviewTitle" xml:space="preserve"><value>Предпросмотр конфига</value></data>
+  <data name="ConfigProfile_PreviewNoServer" xml:space="preserve"><value>Выберите доступный узел, чтобы посмотреть конфиг для следующего подключения.</value></data>
+  <data name="ConfigProfile_DiscardTitle" xml:space="preserve"><value>Отменить несохранённые изменения?</value></data>
+  <data name="ConfigProfile_DiscardMsg" xml:space="preserve"><value>Правки в редакторе не сохранены и будут потеряны.</value></data>
+  <data name="ConfigProfile_OpenFolderTooltip" xml:space="preserve"><value>Открыть папку профилей</value></data>
+  <data name="ConfigProfile_PreviewTooltip" xml:space="preserve"><value>Предпросмотр конфига для следующего подключения</value></data>
+  <data name="ConfigProfile_EditorAutomationName" xml:space="preserve"><value>Редактор JSON профиля конфигурации</value></data>
+  <data name="ConfigProfile_ErrEmpty" xml:space="preserve"><value>Профиль должен быть полным конфигом. Начните с «Сбросить по умолчанию».</value></data>
+  <data name="ConfigProfile_ErrRootMustBeObject" xml:space="preserve"><value>В корне профиля должен быть JSON-объект, например { "log": { "loglevel": "warning" }, "inbounds": [ ... ] }.</value></data>
+  <data name="ConfigProfile_ErrOutboundsNotAllowed" xml:space="preserve"><value>В профиле нельзя объявлять outbounds. Они формируются из выбранного узла и добавляются при каждом запуске.</value></data>
+  <data name="ConfigProfile_ErrInboundsMissing" xml:space="preserve"><value>В профиле нужен непустой массив inbounds, иначе xray не будет принимать трафик.</value></data>
+  <data name="ConfigProfile_ErrTunInboundMissing" xml:space="preserve"><value>В профиле TUN нужен inbound с "protocol": "tun".</value></data>
+  <data name="ConfigProfile_ErrTunInboundNotAllowed" xml:space="preserve"><value>В профиле системного прокси не должно быть tun inbound. TUN включается переключателем режима TUN — он же запрашивает права и очищает маршруты.</value></data>
+  <data name="ConfigProfile_ErrTunNameMismatch" xml:space="preserve"><value>В настройках tun inbound поле settings.name должно быть "{0}". XrayUI удаляет маршруты адаптера по этому имени при отключении, иначе они останутся.</value></data>
+  <data name="ConfigProfile_WarnNoSystemProxyInbound" xml:space="preserve"><value>Нет socks/http inbound с фиксированным портом, поэтому системный прокси не будет настроен.</value></data>
+  <data name="ConfigProfile_WarnNoAutoSystemRouting" xml:space="preserve"><value>У tun inbound нет autoSystemRoutingTable, поэтому xray не перехватит маршрут по умолчанию.</value></data>
+  <data name="ConfigProfile_WarnUnknownOutboundTag" xml:space="preserve"><value>routing ссылается на outbound-тег, который не добавлен ({0}) и не объявлен как balancer.</value></data>
+  <data name="Settings_InvalidTitle" xml:space="preserve"><value>Не удалось разобрать settings.json</value></data>
+  <data name="Settings_InvalidMsg" xml:space="preserve"><value>Изменения не применились. Сохранение приостановлено, пока файл не будет разобран, чтобы ничего не перезаписать. Исправьте JSON и откройте эту панель снова.</value></data>
+  <data name="ControlPanel_ConfigProfilesItem.Text" xml:space="preserve"><value>Профили конфигурации…</value></data>
+  <data name="ControlPanel_RoutingCustom" xml:space="preserve"><value>свой</value></data>
+  <data name="Error_ConfigProfileMissingMsg" xml:space="preserve"><value>Профиль конфигурации {0} включён, но файл отсутствует. Создайте его в разделе «Профили конфигурации» или отключите профиль.</value></data>
+  <data name="Error_ConfigProfileFailedMsg" xml:space="preserve"><value>Не удалось использовать профиль конфигурации {0}: {1}</value></data>
+  <data name="RouteTest_Title" xml:space="preserve"><value>Проверить маршрут</value></data>
+  <data name="RouteTest_Placeholder" xml:space="preserve"><value>Домен или IP, например google.com</value></data>
+  <data name="RouteTest_Run" xml:space="preserve"><value>Проверить</value></data>
+  <data name="RouteTest_Proxy" xml:space="preserve"><value>Прокси</value></data>
+  <data name="RouteTest_Direct" xml:space="preserve"><value>Напрямую</value></data>
+  <data name="RouteTest_Block" xml:space="preserve"><value>Блокировка</value></data>
+  <data name="RouteTest_OutboundTag" xml:space="preserve"><value>Outbound: {0}</value></data>
+  <data name="RouteTest_NoRuleMatched" xml:space="preserve"><value>Правило не найдено; используется outbound по умолчанию {0}</value></data>
+  <data name="RouteTest_NotRunning" xml:space="preserve"><value>Доступно при подключении</value></data>
+  <data name="RouteTest_ApiOwnedByProfile" xml:space="preserve"><value>В активном профиле конфигурации есть собственный раздел api, поэтому проверить маршруты нельзя</value></data>
+  <data name="RouteTest_InvalidInput" xml:space="preserve"><value>Введите корректный домен или IP-адрес</value></data>
+  <data name="RouteTest_Failed" xml:space="preserve"><value>Проверка не удалась: {0}</value></data>
+  <data name="AddRule_PickerWaiting" xml:space="preserve"><value>Ожидание выбора…</value></data>
+  <data name="AddRule_PickerFailed" xml:space="preserve"><value>Не удалось открыть выбор файла или папки ({0}). Повторите или введите путь вручную.</value></data>
+  <data name="Personalize_Startup.Text" xml:space="preserve"><value>Запуск</value></data>
+  <data name="Personalize_StartupTitle.Text" xml:space="preserve"><value>Запускать при входе в Windows</value></data>
+  <data name="Personalize_StartupDesc.Text" xml:space="preserve"><value>Автоматически запускать XrayUI</value></data>
+  <data name="Personalize_AutoConnectTitle.Text" xml:space="preserve"><value>Подключаться после запуска</value></data>
+  <data name="Personalize_AutoConnectDesc.Text" xml:space="preserve"><value>Подключаться к последнему использованному узлу и восстанавливать режим подключения</value></data>
+  <data name="Personalize_HotkeyRoutingTitle.Text" xml:space="preserve"><value>Переключение режима маршрутизации</value></data>
+  <data name="Personalize_HotkeyRoutingAutomationName" xml:space="preserve"><value>Горячая клавиша переключения режима маршрутизации между умным и глобальным</value></data>
+  <data name="Personalize_ImportProfilesSuffix" xml:space="preserve"><value>, профили конфигурации</value></data>
+  <data name="Personalize_ClearDataTitle.Text" xml:space="preserve"><value>Удалить все данные</value></data>
+  <data name="Personalize_ClearDataDesc.Text" xml:space="preserve"><value>Удалить все серверы, подписки, правила и настройки и восстановить значения по умолчанию</value></data>
+  <data name="Personalize_ClearDataBtn.Content" xml:space="preserve"><value>Удалить данные</value></data>
+  <data name="Personalize_ClearDataConfirmTitle" xml:space="preserve"><value>Удалить все данные приложения?</value></data>
+  <data name="Personalize_ClearDataConfirmMsg" xml:space="preserve"><value>Все сохранённые серверы, подписки, правила маршрутизации и настройки будут безвозвратно удалены, а значения по умолчанию восстановлены. После завершения приложение перезапустится автоматически. Это действие нельзя отменить. Продолжить?</value></data>
+  <data name="Personalize_ClearDataConfirmBtn" xml:space="preserve"><value>Удалить все данные</value></data>
+  <data name="Personalize_ClearDataFailed" xml:space="preserve"><value>Не удалось удалить данные</value></data>
+  <data name="Personalize_ClearDataBlockedTitle" xml:space="preserve"><value>Сначала остановите прокси</value></data>
+  <data name="Personalize_ClearDataBlockedMsg" xml:space="preserve"><value>Прокси сейчас работает. Отключитесь перед удалением данных.</value></data>
+  <data name="Personalize_ClearDataTooltip" xml:space="preserve"><value>Удалить все данные и восстановить значения по умолчанию</value></data>
+  <data name="JumpList_Recent" xml:space="preserve"><value>Недавние подключения</value></data>
+  <data name="JumpList_Title" xml:space="preserve"><value>Быстрое подключение с панели задач</value></data>
+  <data name="JumpList_ActivationFailed" xml:space="preserve"><value>Не удалось обработать запрос подключения с панели задач. Откройте XrayUI, выберите узел и повторите.</value></data>
+  <data name="JumpList_Unavailable" xml:space="preserve"><value>Этот узел удалён или недоступен. Выберите другой узел.</value></data>
+  <data name="Personalize_AutoConnectAtBoot.Content" xml:space="preserve"><value>При запуске системы</value></data>
+  <data name="Personalize_AutoConnectOnOpen.Content" xml:space="preserve"><value>При ручном запуске</value></data>
 </root>

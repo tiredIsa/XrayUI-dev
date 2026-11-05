@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -41,7 +40,11 @@ namespace XrayUI.Services
             _tunService = tunService;
         }
 
-        private const string TestUrl = "http://www.gstatic.com/generate_204";
+        // HTTPS on purpose. Some CDN/Worker-fronted nodes never relay plaintext HTTP to a domain
+        // target (and SOCKS5 here hands the core the hostname, not an IP), so the http:// form of
+        // this URL timed out on every node of such a subscription even though they browse fine.
+        // Same URL as mihomo's default health check.
+        private const string TestUrl = "https://www.gstatic.com/generate_204";
 
         // Overall budget for one server's whole warm-up-then-measure cycle. 7s (vs v2rayN's 10s):
         // a usable node returns its 204 well under this, and the shorter ceiling caps how long
@@ -68,7 +71,7 @@ namespace XrayUI.Services
 
         // Dedicated config path, separate from XrayService's xray_config.json so a test never
         // clobbers the live session's config file.
-        private static readonly string ConfigPath = Path.Combine(AppPaths.LocalAppDataDir, "xray_speedtest.json");
+        private static readonly string ConfigPath = AppPaths.XraySpeedtestConfigPath;
 
         /// <summary>Populated when the test core fails to start; empty on success.</summary>
         public string LastError { get; private set; } = string.Empty;
@@ -111,7 +114,7 @@ namespace XrayUI.Services
             // 1. Allocate one free loopback port per server.
             var entries = new List<(ServerEntry server, int port)>(servers.Count);
             foreach (var s in servers)
-                entries.Add((s, GetFreeLoopbackPort()));
+                entries.Add((s, LoopbackPort.PickFree()));
 
             // 2. Bind the throwaway core to the physical egress while TUN owns the default
             // route. autoOutboundsInterface belongs to the live core's TUN inbound and does not
@@ -272,18 +275,6 @@ namespace XrayUI.Services
             {
                 throttle.Release();
             }
-        }
-
-        /// <summary>
-        /// Asks the OS for a free loopback TCP port by binding to port 0 and reading the assigned
-        /// port back. There is a tiny race between releasing it here and xray binding it, but it is
-        /// the standard ephemeral-port allocation trick and good enough for a short-lived test.
-        /// </summary>
-        private static int GetFreeLoopbackPort()
-        {
-            using var listener = new TcpListener(IPAddress.Loopback, 0);
-            listener.Start();
-            return ((IPEndPoint)listener.LocalEndpoint).Port;
         }
     }
 }

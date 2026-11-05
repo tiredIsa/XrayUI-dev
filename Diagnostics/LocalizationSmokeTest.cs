@@ -216,7 +216,7 @@ internal static class LocalizationSmokeTest
             Check(ReferenceEquals(row, data.SelectedRow) && data.Rows.Count == 1 && data.IsPaused, "Traffic state changed");
             Check(data.SelectedRow.Route == "Proxy", "Traffic row translation failed");
 
-            var dialog = new AddRuleDialog(WinRT.Interop.WindowNative.GetWindowHandle(window)) { XamlRoot = host.XamlRoot };
+            var dialog = new AddRuleDialog(window.AppWindow.Id) { XamlRoot = host.XamlRoot };
             var match = (TextBox)dialog.FindName("MatchTextBox");
             match.Text = "keep.example";
             var dialogTask = dialog.ShowAsync().AsTask();

@@ -1,12 +1,15 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
+using VirtualKey = Windows.System.VirtualKey;
 using WinUIEx;
 using XrayUI.Helpers;
 using XrayUI.Models;
@@ -39,6 +42,10 @@ namespace XrayUI.Views
 
         // Timestamp brush, re-resolved (with a full re-render) when the theme changes.
         private Brush _timestampBrush = null!;
+
+        // Bumped whenever the core starts or stops, so a route test still in flight when the
+        // core restarts is dropped instead of reporting the previous core's rules.
+        private int _routeTestGeneration;
 
         // ScrollView.ScrollTo has no "keep current offset" sentinel like
         // ChangeView's null — the current offset is passed explicitly, and
@@ -82,6 +89,19 @@ namespace XrayUI.Views
             XrayUI.Helpers.LocalizationBindings.Bind(CopyButton, "Content", () => CopyButton.Content = L.Log_CopyAll);
             XrayUI.Helpers.LocalizationBindings.Bind(ClearButton, "Content", () => ClearButton.Content = L.Log_Clear);
 
+            LocalizationBindings.Bind(RouteTestButton, "ToolTipService.SetToolTip",
+                () => ToolTipService.SetToolTip(RouteTestButton, L.RouteTest_Title));
+            LocalizationBindings.Bind(RouteTestButton, "AutomationProperties.Name",
+                () => AutomationProperties.SetName(RouteTestButton, L.RouteTest_Title));
+            LocalizationBindings.Bind(RouteTestTitle, "Text", () => RouteTestTitle.Text = L.RouteTest_Title);
+            LocalizationBindings.Bind(RouteTestInput, "PlaceholderText",
+                () => RouteTestInput.PlaceholderText = L.RouteTest_Placeholder);
+            LocalizationBindings.Bind(RouteTestRunButton, "Content",
+                () => RouteTestRunButton.Content = L.RouteTest_Run);
+            LocalizationBindings.Bind(RouteTestProxyText, "Text", () => RouteTestProxyText.Text = L.RouteTest_Proxy);
+            LocalizationBindings.Bind(RouteTestDirectText, "Text", () => RouteTestDirectText.Text = L.RouteTest_Direct);
+            LocalizationBindings.Bind(RouteTestBlockText, "Text", () => RouteTestBlockText.Text = L.RouteTest_Block);
+
             _xray.LogReceived     += OnLogReceived;
             _xray.RunningChanged  += OnRunningChanged;
             WindowRoot.ActualThemeChanged += OnActualThemeChanged;
@@ -90,6 +110,7 @@ namespace XrayUI.Views
             RenderLog();
             UpdateStatus();
             LocalizationBindings.Bind(this, "Status", UpdateStatus, apply: false);
+            ResetRouteTest();
             _ = InitializeLogSettingsMenuAsync();
 
             _flushTimer = _queue.CreateTimer();
@@ -141,7 +162,11 @@ namespace XrayUI.Views
 
         private void OnRunningChanged(object? sender, bool running)
         {
-            _queue.TryEnqueue(UpdateStatus);
+            _queue.TryEnqueue(() =>
+            {
+                UpdateStatus();
+                ResetRouteTest();
+            });
         }
 
         private void OnFlushTick(DispatcherQueueTimer sender, object args)
@@ -326,6 +351,115 @@ namespace XrayUI.Views
             StatusDot.Fill  = running ? RunningBrush : StoppedBrush;
         }
 
+        // ── Route test ─────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Enables the tester only while a core that exposes the route-test API is running, and
+        /// drops any shown result: it described the rules of a core that is gone. The typed
+        /// target stays, so a test can be rerun right after a reapply.
+        /// </summary>
+        private void ResetRouteTest()
+        {
+            _routeTestGeneration++;
+
+            var running   = _xray.IsRunning;
+            var available = running && _xray.RouteTest is not null;
+            RouteTestInput.IsEnabled     = available;
+            RouteTestRunButton.IsEnabled = available;
+
+            ShowRouteTestState(null, available
+                ? null
+                : running ? L.RouteTest_ApiOwnedByProfile : L.RouteTest_NotRunning);
+        }
+
+        private async Task RunRouteTestAsync()
+        {
+            // The run button doubles as the busy flag: it is disabled while a test is in flight,
+            // and the input (hence Enter) is disabled whenever the tester is unavailable.
+            var endpoint = _xray.RouteTest;
+            if (!RouteTestRunButton.IsEnabled || endpoint is null) return;
+
+            if (!RouteTestProtocol.TryParseTarget(RouteTestInput.Text, out var target))
+            {
+                ShowRouteTestState(null, L.RouteTest_InvalidInput);
+                return;
+            }
+
+            var generation = _routeTestGeneration;
+            RouteTestRunButton.IsEnabled = false;
+            ShowRouteTestState(null, null, busy: true);
+
+            var result = await RouteTestService.TestAsync(endpoint, target);
+            if (generation != _routeTestGeneration) return;
+
+            RouteTestRunButton.IsEnabled = true;
+            ShowRouteTestResult(result);
+        }
+
+        private void ShowRouteTestResult(RouteTestResult result)
+        {
+            if (result.Outcome == RouteTestOutcome.Failed)
+            {
+                ShowRouteTestState(null, Loc.Format("RouteTest_Failed", result.Detail));
+                return;
+            }
+
+            var tag = result.Detail;
+            var kind = RouteTestProtocol.Classify(tag);
+            FrameworkElement badge = kind switch
+            {
+                RouteTestOutboundKind.Proxy  => RouteTestProxyBadge,
+                RouteTestOutboundKind.Direct => RouteTestDirectBadge,
+                RouteTestOutboundKind.Block  => RouteTestBlockBadge,
+                _                            => RouteTestOtherBadge,
+            };
+            // A tag XrayUI did not name (e.g. a balancer's pick) is its own badge label.
+            RouteTestOtherText.Text = tag;
+
+            var detail = result.Outcome == RouteTestOutcome.NoRuleMatched
+                ? Loc.Format("RouteTest_NoRuleMatched", tag)
+                : kind == RouteTestOutboundKind.Other ? null : Loc.Format("RouteTest_OutboundTag", tag);
+            ShowRouteTestState(badge, detail);
+        }
+
+        /// <param name="badge">The outcome badge to show, or null for none.</param>
+        private void ShowRouteTestState(FrameworkElement? badge, string? detail, bool busy = false)
+        {
+            var hasMarker = busy || badge is not null;
+
+            RouteTestProgress.IsActive   = busy;
+            RouteTestProgress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var element in new FrameworkElement[]
+                     { RouteTestProxyBadge, RouteTestDirectBadge, RouteTestBlockBadge, RouteTestOtherBadge })
+            {
+                element.Visibility = element == badge ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            // ColumnSpacing applies even when the badge column is empty, which would indent a
+            // message-only row against the input above it.
+            RouteTestResultRow.ColumnSpacing = hasMarker ? 8 : 0;
+            RouteTestDetail.Text = detail ?? string.Empty;
+            RouteTestResultRow.Visibility = hasMarker || !string.IsNullOrEmpty(detail)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private void RouteTestFlyout_Opened(object sender, object e)
+        {
+            RouteTestInput.Focus(FocusState.Programmatic);
+            RouteTestInput.SelectAll();
+        }
+
+        private void RouteTestInput_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key != VirtualKey.Enter) return;
+
+            e.Handled = true;
+            _ = RunRouteTestAsync();
+        }
+
+        private void RouteTestRunButton_Click(object sender, RoutedEventArgs e) => _ = RunRouteTestAsync();
+
         // ── Button handlers ────────────────────────────────────────────────────
 
         private void CopyButton_Click(object sender, RoutedEventArgs e)
@@ -411,7 +545,7 @@ namespace XrayUI.Views
 
         /// <summary>
         /// Shared save path for the log-settings flyout: persists the mutation, then hot-reapplies
-        /// the config (proxy mode) or tells the user it applies next session (TUN mode).
+        /// the config (in TUN mode that rebuilds the session).
         /// <paramref name="apply"/> returns false when the stored value already matches.
         /// </summary>
         private async Task ApplyLogSettingAsync(string title, Func<AppSettings, bool> apply)
@@ -428,12 +562,6 @@ namespace XrayUI.Views
 
                 if (!_xray.IsRunning)
                 {
-                    return;
-                }
-
-                if (settings.IsTunMode)
-                {
-                    await ShowInfoAsync(title, L.Log_PrivacySaved);
                     return;
                 }
 

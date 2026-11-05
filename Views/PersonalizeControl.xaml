@@ -485,6 +485,115 @@
                 </Border>
             </StackPanel>
 
+            <!-- ── Startup ─────────────────────────────────────────────────── -->
+            <StackPanel Spacing="10">
+                <TextBlock loc:Localize.Text="Personalize_Startup.Text"
+                           FontSize="15"
+                           FontWeight="SemiBold" />
+
+                <!-- One multi-row card, the Protocol Colors pattern, so the page doesn't grow a card
+                     per setting. Auto-connect is a single row with one checkbox per launch kind:
+                     the two flags stay independent without two separate "auto-connect" entries. -->
+                <Border Background="{ThemeResource LayerFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{ThemeResource OverlayCornerRadius}">
+                    <StackPanel>
+
+                        <!-- Run at startup. Right padding 6, not 16: ToggleSwitch's template reserves a
+                             fixed 12px trailing spacer, so 6+12 ends the pill on the same edge as the
+                             checkboxes below. -->
+                        <Grid Padding="16,13,6,13"
+                              ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <FontIcon Grid.Column="0"
+                                      Glyph="&#xF71C;"
+                                      FontSize="16"
+                                      VerticalAlignment="Center"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+                            <StackPanel Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Spacing="2">
+                                <TextBlock x:Name="StartupLabel"
+                                           loc:Localize.Text="Personalize_StartupTitle.Text"
+                                           FontSize="14" />
+                                <TextBlock loc:Localize.Text="Personalize_StartupDesc.Text"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+
+                            <TextBlock Grid.Column="2"
+                                       AutomationProperties.AccessibilityView="Raw"
+                                       Text="{x:Bind OnOffLabel(ViewModel.IsStartupEnabled), Mode=OneWay}"
+                                       VerticalAlignment="Center" />
+
+                            <ToggleSwitch Grid.Column="3"
+                                          AutomationProperties.LabeledBy="{x:Bind StartupLabel, Mode=OneTime}"
+                                          IsOn="{x:Bind ViewModel.IsStartupEnabled, Mode=TwoWay}"
+                                          OnContent=""
+                                          OffContent=""
+                                          MinWidth="0"
+                                          VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Rectangle Height="1"
+                                   Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                   Margin="16,0" />
+
+                        <!-- Auto-connect -->
+                        <Grid Padding="16,13"
+                              ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <FontIcon Grid.Column="0"
+                                      Glyph="&#xEC77;"
+                                      FontSize="16"
+                                      VerticalAlignment="Center"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+                            <StackPanel Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Spacing="2">
+                                <TextBlock loc:Localize.Text="Personalize_AutoConnectTitle.Text"
+                                           FontSize="14" />
+                                <TextBlock loc:Localize.Text="Personalize_AutoConnectDesc.Text"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+
+                            <!-- MinWidth 0: CheckBox defaults to 120, which leaves dead space after these
+                                 short labels and pulls the pair off the pill's edge. The boot box is
+                                 disabled while autostart is off, since that launch never happens. -->
+                            <StackPanel Grid.Column="2"
+                                        Orientation="Horizontal"
+                                        Spacing="16"
+                                        VerticalAlignment="Center">
+                                <CheckBox loc:Localize.Content="Personalize_AutoConnectAtBoot.Content"
+                                          MinWidth="0"
+                                          IsEnabled="{x:Bind ViewModel.IsStartupEnabled, Mode=OneWay}"
+                                          IsChecked="{x:Bind ViewModel.IsAutoConnect, Mode=TwoWay}" />
+                                <CheckBox loc:Localize.Content="Personalize_AutoConnectOnOpen.Content"
+                                          MinWidth="0"
+                                          IsChecked="{x:Bind ViewModel.IsAutoConnectOnOpen, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
             <!-- Display settings -->
             <StackPanel Spacing="10">
                 <TextBlock loc:Localize.Text="Personalize_DisplaySettings.Text"
@@ -533,7 +642,7 @@
                                        VerticalAlignment="Center" />
 
                             <ToggleSwitch Grid.Column="3"
-                                          AutomationProperties.LabeledBy="{x:Bind OpenFilterPanelLabel}"
+                                          AutomationProperties.LabeledBy="{x:Bind OpenFilterPanelLabel, Mode=OneTime}"
                                           IsOn="{x:Bind ViewModel.OpenServerFilterPanelOnStartup, Mode=TwoWay}"
                                           OnContent=""
                                           OffContent=""
@@ -730,6 +839,37 @@
                                 </StackPanel>
                             </Button>
                         </Grid>
+
+                        <!-- Toggle Smart / Global routing -->
+                        <Grid MinHeight="52" Padding="58,10,16,10" ColumnSpacing="12"
+                              BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                              BorderThickness="0,1,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0"
+                                       loc:Localize.Text="Personalize_HotkeyRoutingTitle.Text"
+                                       FontSize="14"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center" />
+
+                            <Button Grid.Column="1"
+                                    x:Name="RoutingHotkeyButton"
+                                    MinWidth="150"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Click="HotkeyButton_Click">
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="6">
+                                    <FontIcon Glyph="&#xE710;"
+                                              FontSize="12"
+                                              Visibility="{x:Bind ViewModel.HotkeyRoutingIsSet, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                    <TextBlock Text="{x:Bind ViewModel.HotkeyRoutingDisplay, Mode=OneWay}" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
                     </StackPanel>
                 </Expander>
 
@@ -745,6 +885,7 @@
                            FontSize="15"
                            FontWeight="SemiBold" />
 
+                <StackPanel Spacing="4">
                 <Border Background="{ThemeResource LayerFillColorDefaultBrush}"
                         BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
                         BorderThickness="1"
@@ -800,6 +941,44 @@
                         </StackPanel>
                     </Grid>
                 </Border>
+
+                    <Border Background="{ThemeResource LayerFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{ThemeResource OverlayCornerRadius}">
+                        <Grid Padding="16,13"
+                              ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <FontIcon Grid.Column="0"
+                                      Glyph="&#xE74D;"
+                                      FontSize="16"
+                                      VerticalAlignment="Center"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+                            <StackPanel Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Spacing="2">
+                                <TextBlock loc:Localize.Text="Personalize_ClearDataTitle.Text"
+                                           FontSize="14" />
+                                <TextBlock loc:Localize.Text="Personalize_ClearDataDesc.Text"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+
+                            <Button Grid.Column="2"
+                                    x:Name="ClearDataButton"
+                                    loc:Localize.Content="Personalize_ClearDataBtn.Content"
+                                    Padding="12,6"
+                                    Click="ClearDataButton_Click" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
 
                 <InfoBar x:Name="OperationInfoBar"
                          IsOpen="False"

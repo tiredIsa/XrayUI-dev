@@ -96,6 +96,7 @@
                    loc:Localize.Text="AddRule_ErrorTextElem.Text"
                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                    FontSize="11"
+                   TextWrapping="Wrap"
                    Visibility="Collapsed" />
 
     </StackPanel>

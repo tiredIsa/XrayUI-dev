@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using System.ComponentModel;
@@ -18,6 +18,14 @@ namespace XrayUI.Services
     public class DialogService : IDialogService
     {
         private readonly Func<XamlRoot?> _xamlRootFactory;
+
+        // Wrap and cap plain messages so short notices do not expand to the dialog's max width.
+        private static TextBlock CreateMessageText(string message) => new()
+        {
+            Text = message,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 280,
+        };
 
         public DialogService(Func<XamlRoot?> xamlRootFactory)
         {
@@ -637,17 +645,14 @@ namespace XrayUI.Services
         // ── Error ─────────────────────────────────────────────────────────────
 
         public async Task<bool> ShowConfirmationAsync(LocalizedText title, LocalizedText message, LocalizedText? confirmText = null,
-            LocalizedText? cancelText = null, bool isDanger = false)
+            LocalizedText? cancelText = null, bool isDanger = false, XamlRoot? xamlRoot = null)
         {
             confirmText ??= LocalizedText.Key("Dialog_OK");
             cancelText ??= LocalizedText.Key("Dialog_Cancel");
-            var content = LocalizationBindings.BindValue(new TextBlock {
-                Text = message.Value,
-                TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 280
-            }, "Text", text => text.Text = message.Value);
+            var content = LocalizationBindings.BindValue(CreateMessageText(message.Value),
+                "Text", text => text.Text = message.Value);
 
-            var dialog = CreateDialog();
+            var dialog = CreateDialog(xamlRoot);
             LocalizationBindings.Bind(dialog, "Title", () => dialog.Title = title.Value);
             dialog.Content = content;
             LocalizationBindings.Bind(dialog, "PrimaryButtonText", () => dialog.PrimaryButtonText = confirmText.Value);
@@ -711,7 +716,9 @@ namespace XrayUI.Services
         {
             var dialog = CreateDialog(xamlRoot);
             LocalizationBindings.Bind(dialog, "Title", () => dialog.Title = title.Value);
-            LocalizationBindings.Bind(dialog, "Content", () => dialog.Content = message.Value);
+            var content = LocalizationBindings.BindValue(CreateMessageText(message.Value),
+                "Text", text => text.Text = message.Value);
+            dialog.Content = content;
             XrayUI.Helpers.LocalizationBindings.Bind(dialog, "CloseButtonText", () => dialog.CloseButtonText = L.Dialog_OK);
             await dialog.ShowAsync();
         }
@@ -923,69 +930,20 @@ namespace XrayUI.Services
             await dialog.ShowAsync();
         }
 
-        // ── Startup ───────────────────────────────────────────────────────────
-
-        public async Task<(bool enabled, bool autoConnect)?> ShowStartupDialogAsync(bool currentEnabled,
-            bool currentAutoConnect)
-        {
-            var toggle = XrayUI.Helpers.LocalizationBindings.BindValue(new ToggleSwitch {
-                IsOn = currentEnabled,
-                OnContent = L.Dialog_On,
-                OffContent = L.Dialog_Off,
-                MinWidth = 0,
-                Margin = new Thickness(0),
-            }, "OnOff", localized => { localized.OnContent = L.Dialog_On; localized.OffContent = L.Dialog_Off; });
-
-            var toggleLabel = XrayUI.Helpers.LocalizationBindings.BindValue(new TextBlock {
-                Text = L.Startup_AutoStart,
-                VerticalAlignment = VerticalAlignment.Center,
-            }, "Text", localized => localized.Text = L.Startup_AutoStart);
-
-            var toggleRow = new Grid { ColumnSpacing = 8 };
-            toggleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            toggleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(toggleLabel, 0);
-            Grid.SetColumn(toggle, 1);
-            toggleRow.Children.Add(toggleLabel);
-            toggleRow.Children.Add(toggle);
-
-            var checkBox = XrayUI.Helpers.LocalizationBindings.BindValue(new CheckBox {
-                Content = L.Startup_AutoConnect,
-                IsChecked = currentAutoConnect,
-                IsEnabled = currentEnabled,
-                Margin = new Thickness(16, 0, 0, 0),
-            }, "Content", localized => localized.Content = L.Startup_AutoConnect);
-
-            toggle.Toggled += (_, _) => checkBox.IsEnabled = toggle.IsOn;
-
-            var dialog = CreateDialog();
-            XrayUI.Helpers.LocalizationBindings.Bind(dialog, "Title", () => dialog.Title = L.Startup_Title);
-            XrayUI.Helpers.LocalizationBindings.Bind(dialog, "PrimaryButtonText", () => dialog.PrimaryButtonText = L.Dialog_Confirm);
-            XrayUI.Helpers.LocalizationBindings.Bind(dialog, "CloseButtonText", () => dialog.CloseButtonText = L.Dialog_Cancel);
-            dialog.DefaultButton = ContentDialogButton.Primary;
-            dialog.Content = new StackPanel
-            {
-                Width = 260,
-                Spacing = 12,
-                Children =
-                {
-                    toggleRow, checkBox,
-                    LocalizationBindings.BindValue(new TextBlock
-                    {
-                        FontSize = 12,
-                        TextWrapping = TextWrapping.Wrap,
-                        Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-                    }, "Text", text => text.Text = Loc.GetString("Startup_TunInfo")),
-                },
-            };
-
-            var result = await dialog.ShowAsync();
-            if (result != ContentDialogResult.Primary) return null;
-
-            return (toggle.IsOn, checkBox.IsChecked == true);
-        }
-
         // ── App update confirm ────────────────────────────────────────────────
+
+        /// <summary>
+        /// Content width of the update dialog's notes list, inside ContentDialog's own padding.
+        /// Sized so a typical changelog line still fits on one row; longer ones wrap onto the
+        /// hanging indent that <see cref="BuildNoteLine"/> sets up, which is why it can stay
+        /// well below what the longest line would need. It also has to cover the bullet column
+        /// and <see cref="ScrollBarGutter"/>, neither of which holds text, so trimming it back
+        /// toward the bare text width costs a good dozen characters a line.
+        /// </summary>
+        private const double UpdateContentWidth = 392;
+
+        /// <summary>Right gutter kept clear inside the notes list for the overlay scrollbar.</summary>
+        private const double ScrollBarGutter = 14;
 
         public async Task<bool> ShowUpdateConfirmDialogAsync(
             Version newVersion, IReadOnlyList<string> notes)
@@ -1003,7 +961,7 @@ namespace XrayUI.Services
                 // ContentDialog clips tall content instead of letting the notes list scroll.
                 // Fixed width keeps the dialog compact — without it the longest note line
                 // stretches it toward ContentDialog's max width.
-                var root = new Grid { Width = 380 };
+                var root = new Grid { Width = UpdateContentWidth };
                 root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // notes header
                 root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // notes list
 
@@ -1019,16 +977,24 @@ namespace XrayUI.Services
                 Grid.SetRow(notesHeader, 0);
                 root.Children.Add(notesHeader);
 
-                var list = new StackPanel { Spacing = 4 };
+                var list = new StackPanel { Spacing = 6 };
                 foreach (var line in notes)
                     list.Children.Add(BuildNoteLine(line));
 
                 var scroller = new ScrollViewer {
                     Content = list,
-                    MaxHeight = 220,
+                    MaxHeight = 240,
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                     HorizontalScrollMode = ScrollMode.Disabled,
                     HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    // WinUI scrollbars are overlays: they paint on top of the content rather
+                    // than taking layout space, so without this gutter the expanded mouse
+                    // scrollbar covers the last dozen pixels of every note line. Whether it
+                    // overlays at all depends on the "always show scrollbars" accessibility
+                    // setting, so reserving the space is the only way to get the same result
+                    // under both. The gutter is unconditional because whether the list will
+                    // overflow is not known until after layout.
+                    Padding = new Thickness(0, 0, ScrollBarGutter, 0),
                 };
                 Grid.SetRow(scroller, 1);
                 root.Children.Add(scroller);
@@ -1051,14 +1017,18 @@ namespace XrayUI.Services
 
             var bullet = new TextBlock {
                 Text = "•",
-                FontSize = 13,
+                FontSize = 14,
+                LineHeight = 20,
                 Opacity = 0.65,
                 VerticalAlignment = VerticalAlignment.Top,
             };
 
             var body = new TextBlock {
                 Text = text,
-                FontSize = 13,
+                FontSize = 14,
+                // Default leading is tight for CJK once a line wraps; 20 keeps a wrapped note
+                // readable without spacing the list out.
+                LineHeight = 20,
                 TextWrapping = TextWrapping.Wrap,
             };
             Grid.SetColumn(body, 1);

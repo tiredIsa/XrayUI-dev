@@ -11,10 +11,15 @@
     <UseWinUI>true</UseWinUI>
     <WinUISDKReferences>false</WinUISDKReferences>
     <EnableMsixTooling>true</EnableMsixTooling>
+    <WebView2EnableCsWinRTProjectionExcludeCoreRef>true</WebView2EnableCsWinRTProjectionExcludeCoreRef>
     <!-- PRI fallback target when the system locale has no matching Strings/{lang}/Resources.resw.
          Keeps users of unsupported languages on English rather than relying on PRI's
          alphabetical default. -->
     <DefaultLanguage>en-US</DefaultLanguage>
+    <!-- The default glob picks up resw copies under nested build outputs (for
+         example XrayUI.Tests/bin after running the test project), which PRI then
+         sees as a second set of locales. List the real resource files explicitly. -->
+    <EnableDefaultPriItems>false</EnableDefaultPriItems>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <WindowsPackageType>None</WindowsPackageType>
@@ -57,10 +62,14 @@
     <None Remove="XrayUI.Tests\**" />
     <Page Remove="XrayUI.Tests\**" />
     <ApplicationDefinition Remove="XrayUI.Tests\**" />
+    <!-- Test output copies the resw files into XrayUI.Tests/bin; without this the
+         app's PRIResource glob treats them as a second locale set and PRI fails
+         with duplicate/conflicting entries. -->
+    <PRIResource Remove="XrayUI.Tests\**" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Default engine binaries (x64). Used for empty RID (`dotnet build` / BuildAndRun.ps1)
+    <!-- Default engine binaries (x64). Used for empty RID (plain `dotnet build`)
          and explicit -r win-x64 publishes. Explicit form avoids silently matching
          any future RID we haven't accounted for. -->
     <None Include="Assets\engine\xray.exe" Condition="'$(RuntimeIdentifier)' == 'win-x64' or '$(RuntimeIdentifier)' == ''">
@@ -94,6 +103,9 @@
     <EmbeddedResource Include="Strings\en-US\Resources.resw" LogicalName="XrayUI.Localization.en-US" />
     <EmbeddedResource Include="Strings\ru-RU\Resources.resw" LogicalName="XrayUI.Localization.ru-RU" />
     <EmbeddedResource Include="Strings\zh-CN\Resources.resw" LogicalName="XrayUI.Localization.zh-CN" />
+    <PRIResource Include="Strings\en-US\Resources.resw" />
+    <PRIResource Include="Strings\ru-RU\Resources.resw" />
+    <PRIResource Include="Strings\zh-CN\Resources.resw" />
   </ItemGroup>
 
   <!--
@@ -108,6 +120,10 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" Version="8.2.251219" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.1839" />
+    <!-- Build-time only (WUI* diagnostics); nothing ships in the app output. -->
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" Version="0.7.1">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.0.1" />
     <!-- Promote these two transitive deps of WindowsAppSDK to direct references so we can
          strip their runtime assets (DirectML.dll / onnxruntime.dll / Microsoft.Windows.AI.MachineLearning.dll).
@@ -124,7 +140,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>compile</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="WinUIEx" Version="2.9.1" />
+    <PackageReference Include="WinUIEx" Version="2.9.3" />
     <!-- Clash YAML import: parsed via YamlDotNet's reflection-free RepresentationModel
          (YamlStream) only — never the typed Deserializer — to stay AOT/trim-safe. -->
     <PackageReference Include="YamlDotNet" Version="18.0.0" />

@@ -69,11 +69,11 @@
                                             Visibility="{x:Bind ViewModel.UpdateBadgeVisibility, Mode=OneWay}" />
                             <MenuFlyoutSeparator Visibility="{x:Bind ViewModel.UpdateBadgeVisibility, Mode=OneWay}" />
                             <MenuFlyoutItem loc:Localize.Text="ControlPanel_EditPortItem.Text"
+                                            IsEnabled="{x:Bind ViewModel.IsBuiltInConfigEnabled, Mode=OneWay}"
                                             Command="{x:Bind ViewModel.EditLocalPortCommand}" />
                             <MenuFlyoutItem loc:Localize.Text="ControlPanel_ViewLogItem.Text"
                                             Command="{x:Bind ViewModel.ShowLogsCommand}" />
-                            <MenuFlyoutSubItem loc:Localize.Text="ControlPanel_ProxySettingsItem.Text"
-                                               >
+                            <MenuFlyoutSubItem loc:Localize.Text="ControlPanel_ProxySettingsItem.Text">
                                 <RadioMenuFlyoutItem loc:Localize.Text="ControlPanel_GlobalProxyItem.Text"
                                                      GroupName="ProxyModeGroup"
                                                      IsChecked="{x:Bind ViewModel.IsGlobalProxyChecked, Mode=OneWay}"
@@ -88,25 +88,20 @@
                                                      CommandParameter="manual" />
                             </MenuFlyoutSubItem>
                             <MenuFlyoutSeparator />
-                            <MenuFlyoutItem loc:Localize.Text="ControlPanel_StartupItem.Text"
-                                            Command="{x:Bind ViewModel.OpenStartupSettingsCommand}"
-                                            Icon="{x:Bind ViewModel.StartupMenuIcon, Mode=OneWay}" />
+                            <MenuFlyoutItem loc:Localize.Text="ControlPanel_ConfigProfilesItem.Text"
+                                            Command="{x:Bind ViewModel.ShowConfigProfilesCommand}" />
                             <MenuFlyoutSubItem loc:Localize.Text="ControlPanel_RoutingSettingsItem.Text"
-                                               >
+                                               IsEnabled="{x:Bind ViewModel.IsBuiltInConfigEnabled, Mode=OneWay}">
                                 <MenuFlyoutItem loc:Localize.Text="ControlPanel_RoutingGlobalItem.Text"
-                                                IsEnabled="{x:Bind ViewModel.IsModeToggleEnabled, Mode=OneWay}"
                                                 Command="{x:Bind ViewModel.SetRoutingModeCommand}"
                                                 CommandParameter="global" />
                                 <MenuFlyoutItem loc:Localize.Text="ControlPanel_RoutingSmartItem.Text"
-                                                IsEnabled="{x:Bind ViewModel.IsModeToggleEnabled, Mode=OneWay}"
                                                 Command="{x:Bind ViewModel.SetRoutingModeCommand}"
                                                 CommandParameter="smart" />
                                 <MenuFlyoutSeparator />
                                 <MenuFlyoutItem loc:Localize.Text="ControlPanel_CustomRulesItem.Text"
-                                                IsEnabled="{x:Bind ViewModel.IsModeToggleEnabled, Mode=OneWay}"
                                                 Command="{x:Bind ViewModel.ShowCustomRulesCommand}" />
                                 <MenuFlyoutItem loc:Localize.Text="ControlPanel_DnsItem.Text"
-                                                IsEnabled="{x:Bind ViewModel.IsModeToggleEnabled, Mode=OneWay}"
                                                 Command="{x:Bind ViewModel.ShowDnsSettingsCommand}" />
                             </MenuFlyoutSubItem>
                         </MenuFlyout>

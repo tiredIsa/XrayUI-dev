@@ -86,7 +86,9 @@ internal sealed class TrayIconService : IDisposable
         var id = _version4 ? (uint)((value >> 16) & 0xffff) : unchecked((uint)wParam);
         var message = _version4 ? (uint)(value & 0xffff) : (uint)value;
         openContextMenu = message is 0x007b or 0x0205; // WM_CONTEXTMENU / legacy WM_RBUTTONUP
-        return !_disposed && id == _id && (openContextMenu || message is 0x0400 or 0x0401 or 0x0202);
+        // NIN_SELECT / NIN_KEYSELECT / WM_LBUTTONUP / WM_LBUTTONDBLCLK. The double-click
+        // message goes through the same click path; the panel recognizes the second click.
+        return !_disposed && id == _id && (openContextMenu || message is 0x0400 or 0x0401 or 0x0202 or 0x0203);
     }
 
     internal bool TryGetRect(out TrayIconInterop.Rect rect)

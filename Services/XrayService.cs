@@ -68,6 +68,12 @@ namespace XrayUI.Services
 
         public string LastError { get; private set; } = string.Empty;
 
+        /// <summary>
+        /// Route-test API of the running core, or null when nothing is running or the config
+        /// exposes none. Set before RunningChanged(true) fires and cleared before (false) does.
+        /// </summary>
+        public RouteTestEndpoint? RouteTest { get; private set; }
+
         public event EventHandler<string>? LogReceived;
 
         public event EventHandler<bool>? RunningChanged;
@@ -182,18 +188,20 @@ namespace XrayUI.Services
             }
         }
 
-        public async Task<bool> StartAsync(string configJson)
+        /// <param name="config">The config to run. Its route-test endpoint is published once the
+        /// core is up.</param>
+        public async Task<bool> StartAsync(BuiltXrayConfig config)
         {
             await _lifecycleLock.WaitAsync();
             try
             {
                 if (Volatile.Read(ref _shutdownRequested) != 0) return false;
-                return await StartCoreAsync(configJson);
+                return await StartCoreAsync(config);
             }
             finally { _lifecycleLock.Release(); }
         }
 
-        private async Task<bool> StartCoreAsync(string configJson)
+        private async Task<bool> StartCoreAsync(BuiltXrayConfig config)
         {
             if (_process is not null)
             {
@@ -215,7 +223,7 @@ namespace XrayUI.Services
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_configPath)!);
-                await File.WriteAllTextAsync(_configPath, configJson);
+                await File.WriteAllTextAsync(_configPath, config.Json);
                 if (Volatile.Read(ref _shutdownRequested) != 0) return false;
 
                 var psi = new ProcessStartInfo
@@ -301,6 +309,7 @@ namespace XrayUI.Services
                 StopStartupLogCapture();
                 if (Volatile.Read(ref _shutdownRequested) != 0 || !ReferenceEquals(_process, process))
                     return false;
+                RouteTest = config.RouteTest;
                 NotifySubscribers(RunningChanged, true);
                 return true;
             }
@@ -339,6 +348,7 @@ namespace XrayUI.Services
             }
 
             process.Exited -= OnProcessExited;
+            RouteTest = null;
 
             try
             {
@@ -399,6 +409,7 @@ namespace XrayUI.Services
             }
 
             process.Exited -= OnProcessExited;
+            RouteTest = null;
 
             try
             {
@@ -437,6 +448,7 @@ namespace XrayUI.Services
                 try
                 {
                     if (!ReferenceEquals(Volatile.Read(ref _process), process)) return;
+                    RouteTest = null;
                     var exit = Loc.Format("Xray_ExitedImmediately", process.ExitCode);
                     var recentOutput = string.Join(Environment.NewLine, GetLogBuffer().TakeLast(40));
                     LastError = string.IsNullOrWhiteSpace(recentOutput) ? exit : exit + Environment.NewLine + recentOutput;

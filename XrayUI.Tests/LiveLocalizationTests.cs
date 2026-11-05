@@ -126,9 +126,13 @@ public class LiveLocalizationTests
             foreach (var (key, value) in translated)
             {
                 Assert.False(string.IsNullOrWhiteSpace(value), key);
-                System.Text.CompositeFormat.Parse(value);
                 static string[] Arguments(string text) => Regex.Matches(text, @"\{\d+[^{}]*\}").Select(m => m.Value).Order().ToArray();
-                Assert.Equal(Arguments(english[key]), Arguments(value));
+                var expectedArguments = Arguments(english[key]);
+                // Literal braces (for example a JSON example) are not format placeholders.
+                // Only ask CompositeFormat to validate strings that actually interpolate.
+                if (expectedArguments.Length > 0)
+                    System.Text.CompositeFormat.Parse(value);
+                Assert.Equal(expectedArguments, Arguments(value));
             }
         }
     }

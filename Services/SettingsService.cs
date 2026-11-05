@@ -1,9 +1,10 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using XrayUI.Helpers;
 using XrayUI.Models;
@@ -19,6 +20,16 @@ namespace XrayUI.Services
 
         private static readonly System.Threading.SemaphoreSlim SettingsGate = new(1, 1);
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AppSettings, System.Text.Json.Nodes.JsonObject> Baselines = new();
+
+        // Every write to settings.json / servers.json passes this gate, so a factory reset can
+        // wait out a write already in flight before it seals the files.
+        private readonly SemaphoreSlim _writeGate = new(1, 1);
+
+        // Set by ResetToDefaultsAsync and left set when it succeeds, because the caller restarts
+        // straight afterwards. Any other write before exit would come from state loaded before
+        // the reset (a held AppSettings instance, the live server list) and bring the wiped data
+        // back. Only touched under _writeGate.
+        private bool _writesSealed;
 
         public SettingsService() : this(AppPaths.LocalAppDataDir) { }
 
@@ -54,6 +65,54 @@ namespace XrayUI.Services
             });
         }
 
+        /// <summary>
+        /// Resets all application settings and server entries to defaults on disk,
+        /// and deletes user-authored config profiles and generated xray configs.
+        /// On success every later save is refused for the life of the process, so the
+        /// caller must restart straight afterwards.
+        /// </summary>
+        public async Task ResetToDefaultsAsync()
+        {
+            await _writeGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                _writesSealed = true;
+
+                // A failed deletion must reach the caller so it reports failure instead of
+                // restarting into an apparently successful but incomplete factory reset.
+                if (Directory.Exists(AppPaths.ProfilesDir))
+                {
+                    Directory.Delete(AppPaths.ProfilesDir, recursive: true);
+                }
+                File.Delete(AppPaths.XrayConfigPath);
+                File.Delete(AppPaths.XrayConfigPreviewPath);
+                File.Delete(AppPaths.XraySpeedtestConfigPath);
+                // The taskbar's recent list itself is emptied by the startup refresh after the
+                // restart, which prunes every ID the (now empty) server list no longer has.
+                File.Delete(AppPaths.RecentConnectionsPath);
+
+                var defaultSettings = new AppSettings
+                {
+                    RoutingRegion = InferDefaultRoutingRegion(),
+                    SkipInitialImport = true,
+                };
+                var settingsJson = JsonSerializer.Serialize(defaultSettings, AppJsonSerializerContext.Readable<AppSettings>());
+                var serversJson = JsonSerializer.Serialize(new List<ServerEntry>(), AppJsonSerializerContext.Readable<List<ServerEntry>>());
+                await AtomicFile.WriteAllTextAsync(SettingsFile, settingsJson).ConfigureAwait(false);
+                await AtomicFile.WriteAllTextAsync(ServersFile, serversJson).ConfigureAwait(false);
+            }
+            catch
+            {
+                // No restart follows a failed reset, so the app has to be able to save again.
+                _writesSealed = false;
+                throw;
+            }
+            finally
+            {
+                _writeGate.Release();
+            }
+        }
+
         // ── AppSettings ───────────────────────────────────────────────────────
 
         public async Task<AppSettings> LoadSettingsAsync()
@@ -68,9 +127,10 @@ namespace XrayUI.Services
             catch (Exception ex)
             {
                 Debug.WriteLine($"[SettingsService] Failed to load settings: {ex.Message}");
-                var settings = new AppSettings();
-                Baselines.Add(settings, ToNode(settings));
-                return settings;
+                // Deliberately not cached: the next call retries the file, so a hand-repair takes
+                // effect without a restart. The instance is stamped so SaveSettingsAsync refuses
+                // it no matter how much later the caller gets around to saving.
+                return new AppSettings { IsFailedLoadFallback = true };
             }
             finally { SettingsGate.Release(); }
         }
@@ -80,9 +140,19 @@ namespace XrayUI.Services
 
         private async Task<AppSettings> ReadSettingsCoreAsync()
         {
-            var settings = File.Exists(SettingsFile)
-                ? JsonSerializer.Deserialize(await File.ReadAllTextAsync(SettingsFile).ConfigureAwait(false), AppJsonSerializerContext.Default.AppSettings) ?? new AppSettings()
-                : new AppSettings { RoutingRegion = InferDefaultRoutingRegion() };
+            AppSettings settings;
+            if (File.Exists(SettingsFile))
+            {
+                var json = await File.ReadAllTextAsync(SettingsFile).ConfigureAwait(false);
+                // A literal "null" body deserializes to null without throwing. Treat it as a
+                // failed load rather than an empty one, or the next save writes defaults over it.
+                settings = JsonSerializer.Deserialize(json, AppJsonSerializerContext.Default.AppSettings)
+                           ?? throw new JsonException("settings.json deserialized to null.");
+            }
+            else
+            {
+                settings = new AppSettings { RoutingRegion = InferDefaultRoutingRegion() };
+            }
             settings.XrayLogLevel ??= settings.VerboseXrayLog ? XrayLogLevel.Info : XrayLogLevel.Warning;
             return settings;
         }
@@ -108,18 +178,46 @@ namespace XrayUI.Services
             return "cn";
         }
 
-        public async Task SaveSettingsAsync(AppSettings settings)
+        /// <summary>
+        /// Persists <paramref name="settings"/>. Returns false — without writing — when the
+        /// instance came from a failed load (see <see cref="AppSettings.IsFailedLoadFallback"/>),
+        /// or after a factory reset (see <see cref="ResetToDefaultsAsync"/>); callers that report
+        /// success to the user, or act on the save having happened, must check it. Throws on I/O
+        /// failure, as before.
+        /// </summary>
+        public async Task<bool> SaveSettingsAsync(AppSettings settings)
         {
+            if (settings.IsFailedLoadFallback)
+            {
+                // Defaults handed out for an unreadable settings.json: writing them back is the
+                // data loss, not the fix. Why the check rides the instance rather than a flag on
+                // this service is argued in full on AppSettings.IsFailedLoadFallback.
+                Debug.WriteLine("[SettingsService] Save refused: settings came from a failed load.");
+                return false;
+            }
+
             await SettingsGate.WaitAsync().ConfigureAwait(false);
             try
             {
-                var edited = ToNode(settings);
-                var current = ToNode(await ReadSettingsCoreAsync().ConfigureAwait(false));
-                var merged = Baselines.TryGetValue(settings, out var baseline)
-                    ? SettingsSnapshotMerge.Apply(current, baseline, edited) : edited;
-                await WriteAtomicAsync(SettingsFile, merged.ToJsonString()).ConfigureAwait(false);
-                Baselines.Remove(settings);
-                Baselines.Add(settings, edited);
+                await _writeGate.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    if (_writesSealed)
+                    {
+                        Debug.WriteLine("[SettingsService] Save refused: a factory reset replaced the files.");
+                        return false;
+                    }
+
+                    var edited = ToNode(settings);
+                    var current = ToNode(await ReadSettingsCoreAsync().ConfigureAwait(false));
+                    var merged = Baselines.TryGetValue(settings, out var baseline)
+                        ? SettingsSnapshotMerge.Apply(current, baseline, edited) : edited;
+                    await AtomicFile.WriteAllTextAsync(SettingsFile, merged.ToJsonString()).ConfigureAwait(false);
+                    Baselines.Remove(settings);
+                    Baselines.Add(settings, edited);
+                    return true;
+                }
+                finally { _writeGate.Release(); }
             }
             finally { SettingsGate.Release(); }
         }
@@ -129,10 +227,21 @@ namespace XrayUI.Services
             await SettingsGate.WaitAsync().ConfigureAwait(false);
             try
             {
-                var settings = await ReadSettingsCoreAsync().ConfigureAwait(false);
-                update(settings);
-                await WriteAtomicAsync(SettingsFile,
-                    JsonSerializer.Serialize(settings, AppJsonSerializerContext.Readable<AppSettings>())).ConfigureAwait(false);
+                await _writeGate.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    if (_writesSealed)
+                    {
+                        Debug.WriteLine("[SettingsService] Update refused: a factory reset replaced the files.");
+                        return;
+                    }
+
+                    var settings = await ReadSettingsCoreAsync().ConfigureAwait(false);
+                    update(settings);
+                    await AtomicFile.WriteAllTextAsync(SettingsFile,
+                        JsonSerializer.Serialize(settings, AppJsonSerializerContext.Readable<AppSettings>())).ConfigureAwait(false);
+                }
+                finally { _writeGate.Release(); }
             }
             finally { SettingsGate.Release(); }
         }
@@ -168,30 +277,20 @@ namespace XrayUI.Services
         {
             var serverList = servers as List<ServerEntry> ?? servers.ToList();
             var json = JsonSerializer.Serialize(serverList, AppJsonSerializerContext.Readable<List<ServerEntry>>());
-            await WriteAtomicAsync(ServersFile, json).ConfigureAwait(false);
-        }
-
-        // Write-to-temp + atomic swap: a crash or power cut mid-save can never leave a
-        // truncated settings/servers file — the previous complete file survives until the
-        // replace commits. Temp name is per-call (Guid-suffixed) so concurrent saves of the
-        // same file (e.g. two VMs persisting settings.json close together) never write over
-        // each other's temp file or race on the replace.
-        private static async Task WriteAtomicAsync(string path, string contents)
-        {
-            var tmp = $"{path}.{Guid.NewGuid():N}.tmp";
+            await _writeGate.WaitAsync().ConfigureAwait(false);
             try
             {
-                await File.WriteAllTextAsync(tmp, contents).ConfigureAwait(false);
+                if (_writesSealed)
+                {
+                    Debug.WriteLine("[SettingsService] Server save refused: a factory reset replaced the files.");
+                    return;
+                }
 
-                if (File.Exists(path))
-                    File.Replace(tmp, path, destinationBackupFileName: null, ignoreMetadataErrors: true);
-                else
-                    File.Move(tmp, path);
+                await AtomicFile.WriteAllTextAsync(ServersFile, json).ConfigureAwait(false);
             }
-            catch
+            finally
             {
-                try { File.Delete(tmp); } catch { }
-                throw;
+                _writeGate.Release();
             }
         }
     }

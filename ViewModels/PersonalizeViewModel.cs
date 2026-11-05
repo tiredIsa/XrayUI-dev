@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Windows.UI;
 using XrayUI.Helpers;
@@ -11,6 +12,7 @@ namespace XrayUI.ViewModels
     {
         private readonly SettingsService _settings;
         private readonly IDialogService _dialogs;
+        private readonly StartupService _startup;
 
         /// <summary>Exposed so PersonalizeControl code-behind can show the hotkey recorder
         /// dialog — the actual Win32 register/unregister probe stays in code-behind (needs the
@@ -32,10 +34,11 @@ namespace XrayUI.ViewModels
         /// silently leaving the UI showing a "running" state with no active node.</summary>
         public Func<bool>? IsProxyRunning { get; set; }
 
-        public PersonalizeViewModel(IDialogService dialogs, SettingsService settings)
+        public PersonalizeViewModel(IDialogService dialogs, SettingsService settings, StartupService startup)
         {
             _dialogs = dialogs;
             _settings = settings;
+            _startup = startup;
             ShowLatencyInDetails = true;
             ShowAiUnlockInDetails = true;
             ShowGroupInDetails = true;
@@ -201,12 +204,18 @@ namespace XrayUI.ViewModels
             ShowRestartHint = regionDiverged;
         }
 
-        /// <summary>Persist the routing region before an explicit region restart.</summary>
-        public async Task ApplyPendingChangesAsync()
+        /// <summary>
+        /// Persists the routing region before an explicit region restart. Language is applied
+        /// live by the fork, so it is not restart-gated here. Returns false when the settings
+        /// could not be loaded, so the caller does not restart into stale values.
+        /// </summary>
+        public async Task<bool> ApplyPendingChangesAsync()
         {
-            var s = await _settings.LoadSettingsAsync();
+            var s = await LoadWritableSettingsAsync();
+            if (s is null) return false;
+
             s.RoutingRegion = SelectedRegionCode;
-            await _settings.SaveSettingsAsync(s);
+            return await _settings.SaveSettingsAsync(s);
         }
 
         [ObservableProperty]
@@ -245,6 +254,117 @@ namespace XrayUI.ViewModels
                 baseline != (ShowLatencyInDetails, ShowAiUnlockInDetails, ShowGroupInDetails, OpenServerFilterPanelOnStartup);
         }
 
+        // ── Startup ───────────────────────────────────────────────────────────
+        // The odd pair on this page: these two persist the moment they change instead of
+        // on "完成". SetStartupEnabled creates or deletes a real Task Scheduler task, and
+        // the panel can be dismissed with the back button without ever reaching Done — a
+        // task that exists while settings.json says it doesn't just gets "corrected" away
+        // by MainViewModel's reconcile on the next launch.
+
+        /// <summary>Guards the change handlers when we write the value ourselves (initial
+        /// load, external reconcile, failure rollback) rather than the user flipping it.</summary>
+        private bool _isStartupInternalUpdate;
+
+        /// <summary>Wired by MainViewModel to the control panel: id of the node xray is
+        /// running right now, or null when stopped. Turning auto-connect on mid-session
+        /// records it as the auto-connect target — otherwise enabling it after connecting would
+        /// leave nothing to connect to until the next manual connect.</summary>
+        public Func<string?>? GetActiveServerId { get; set; }
+
+        [ObservableProperty]
+        public partial bool IsStartupEnabled { get; set; }
+
+        [ObservableProperty]
+        public partial bool IsAutoConnect { get; set; }
+
+        [ObservableProperty]
+        public partial bool IsAutoConnectOnOpen { get; set; }
+
+        partial void OnIsStartupEnabledChanged(bool value)
+        {
+            if (_isStartupInternalUpdate) return;
+            _ = ApplyStartupAsync(value);
+        }
+
+        partial void OnIsAutoConnectChanged(bool value)
+        {
+            if (_isStartupInternalUpdate) return;
+            _ = PersistAutoConnectAsync(s => s.IsAutoConnect = value);
+        }
+
+        partial void OnIsAutoConnectOnOpenChanged(bool value)
+        {
+            if (_isStartupInternalUpdate) return;
+            _ = PersistAutoConnectAsync(s => s.IsAutoConnectOnOpen = value);
+        }
+
+        // Startup gestures and Done share one read-modify-write boundary. Done must wait for
+        // task registration and its save before reloading settings, including the boot target.
+        private readonly SemaphoreSlim _startupWriteLock = new(1, 1);
+
+        private async Task WithStartupWriteLockAsync(Func<Task> operation)
+        {
+            await _startupWriteLock.WaitAsync();
+            try { await operation(); }
+            finally { _startupWriteLock.Release(); }
+        }
+
+        private Task ApplyStartupAsync(bool enabled) => WithStartupWriteLockAsync(async () =>
+        {
+            try
+            {
+                // Task registration is a slow COM RPC; keep it off the UI thread.
+                await Task.Run(() => _startup.SetStartupEnabled(enabled));
+            }
+            catch (Exception ex)
+            {
+                await _dialogs.ShowErrorAsync(L.Startup_SetFailed, ex.Message);
+                SetStartupInternal(() => IsStartupEnabled = !enabled);
+                return;
+            }
+
+            var s = await _settings.LoadSettingsAsync();
+            s.IsStartupEnabled = enabled;
+            // Clear auto-connect with the boot task so re-enabling startup cannot revive it.
+            // The target stays while connect-on-open still needs it.
+            if (!enabled)
+            {
+                SetStartupInternal(() => IsAutoConnect = false);
+                s.IsAutoConnect = false;
+                if (!s.WantsAutoConnectTarget)
+                    s.LastAutoConnectServerId = null;
+            }
+            await _settings.SaveSettingsAsync(s);
+        });
+
+        /// <summary>Persists one of the two auto-connect flags. Both share
+        /// LastAutoConnectServerId, so it is cleared only once neither wants it.</summary>
+        private Task PersistAutoConnectAsync(Action<AppSettings> apply) => WithStartupWriteLockAsync(async () =>
+        {
+            var s = await _settings.LoadSettingsAsync();
+            apply(s);
+            if (!s.WantsAutoConnectTarget)
+                s.LastAutoConnectServerId = null;
+            else if (GetActiveServerId?.Invoke() is { } activeId)
+                s.LastAutoConnectServerId = activeId;
+            // Enabling while stopped keeps the recorded target; the next connect replaces it.
+            await _settings.SaveSettingsAsync(s);
+        });
+
+        /// <summary>Adopts the Task Scheduler's own answer (external state is ground truth,
+        /// see MainViewModel.ReconcileStartupTaskAsync). Internal write — the task already
+        /// matches, so re-registering it would be a pointless second RPC.</summary>
+        public void ApplyExternalStartupState(bool enabled) =>
+            SetStartupInternal(() => IsStartupEnabled = enabled);
+
+        /// <summary>Assigns a startup property without running its user-gesture side effect.</summary>
+        private void SetStartupInternal(Action assign)
+        {
+            _isStartupInternalUpdate = true;
+            try { assign(); }
+            finally { _isStartupInternalUpdate = false; }
+        }
+
         // ── Global hotkeys ────────────────────────────────────────────────────
         // No separate enabled flag — a hotkey is active whenever it has a combo assigned,
         // matching PowerToys' shortcut behavior. Assign via the recorder button (which auto-sets
@@ -256,6 +376,9 @@ namespace XrayUI.ViewModels
         [ObservableProperty]
         public partial string HotkeyRestoreDisplay { get; set; } = "";
 
+        [ObservableProperty]
+        public partial string HotkeyRoutingDisplay { get; set; } = "";
+
         /// <summary>True once a combo is recorded — drives the "+" assign-shortcut icon shown
         /// only in the unset state (PowerToys-style), hidden once a real combo is displayed.</summary>
         [ObservableProperty]
@@ -264,8 +387,10 @@ namespace XrayUI.ViewModels
         [ObservableProperty]
         public partial bool HotkeyRestoreIsSet { get; set; }
 
-        /// <summary>Assigns the combo for <see cref="GlobalHotkeyStore.ToggleId"/> or
-        /// <see cref="GlobalHotkeyStore.RestoreId"/> and notifies MainWindow to re-register.
+        [ObservableProperty]
+        public partial bool HotkeyRoutingIsSet { get; set; }
+
+        /// <summary>Assigns a global hotkey combo and notifies MainWindow to re-register.
         /// Caller (code-behind) is responsible for the actual user32 register/unregister probe.</summary>
         public void SetHotkey(int id, uint mods, uint vk)
         {
@@ -289,10 +414,15 @@ namespace XrayUI.ViewModels
                 HotkeyToggleIsSet = isSet;
                 HotkeyToggleDisplay = display;
             }
-            else
+            else if (id == GlobalHotkeyStore.RestoreId)
             {
                 HotkeyRestoreIsSet = isSet;
                 HotkeyRestoreDisplay = display;
+            }
+            else if (id == GlobalHotkeyStore.RoutingId)
+            {
+                HotkeyRoutingIsSet = isSet;
+                HotkeyRoutingDisplay = display;
             }
         }
 
@@ -310,6 +440,19 @@ namespace XrayUI.ViewModels
 
         public Task<string> ExportPresetAsync() =>
             new PresetExportService(_settings).ExportAsync();
+
+        /// <summary>
+        /// Returns the settings instance the caller can edit, or reports a failed load.
+        /// Reload on Done to pick up hand-edits made while the panel was open.
+        /// </summary>
+        private async Task<AppSettings?> LoadWritableSettingsAsync(bool reload = false)
+        {
+            var settings = await (reload ? _settings.ReloadAsync() : _settings.LoadSettingsAsync());
+            if (!settings.IsFailedLoadFallback) return settings;
+
+            await _dialogs.ShowErrorAsync(L.Settings_InvalidTitle, L.Settings_InvalidMsg);
+            return null;
+        }
 
         public static bool PresetExists() => PresetImportService.PresetExists();
 
@@ -352,10 +495,48 @@ namespace XrayUI.ViewModels
             return result;
         }
 
-        [RelayCommand]
-        private async Task Done()
+        public enum ClearDataResult
         {
-            var s = await _settings.LoadSettingsAsync();
+            Cancelled,
+            BlockedByProxy,
+            Cleared,
+        }
+
+        public async Task<ClearDataResult> ConfirmAndResetAllDataAsync()
+        {
+            var confirmed = await _dialogs.ShowConfirmationAsync(
+                L.Personalize_ClearDataConfirmTitle,
+                L.Personalize_ClearDataConfirmMsg,
+                L.Personalize_ClearDataConfirmBtn,
+                L.Dialog_Cancel,
+                isDanger: true);
+            if (!confirmed)
+                return ClearDataResult.Cancelled;
+
+            if (IsProxyRunning?.Invoke() == true)
+                return ClearDataResult.BlockedByProxy;
+
+            await ResetAllDataAsync();
+            return ClearDataResult.Cleared;
+        }
+
+        public Task ResetAllDataAsync() => WithStartupWriteLockAsync(async () =>
+        {
+            // Finish any pending startup/Done save before replacing settings. The caller
+            // restarts immediately on success, so do not trigger live setters or reload
+            // events here: their asynchronous saves could write old state back to disk.
+            await Task.Run(() => _startup.SetStartupEnabled(false));
+            await _settings.ResetToDefaultsAsync();
+        });
+
+        [RelayCommand]
+        private Task Done() => WithStartupWriteLockAsync(SaveAndCloseAsync);
+
+        private async Task SaveAndCloseAsync()
+        {
+            var s = await LoadWritableSettingsAsync(reload: true);
+            if (s is null) return;
+
             ProtocolColorStore.SaveTo(s);
             GlobalHotkeyStore.SaveTo(s);
             s.ThemeSetting = ThemeHelper.CurrentTheme switch
@@ -365,6 +546,11 @@ namespace XrayUI.ViewModels
                 _                    => "Default"
             };
             s.BackdropSetting = ThemeHelper.CurrentBackdrop;
+            // Redundant while Done holds the startup writers' lock, but kept: these are the
+            // authoritative UI values regardless of what the reload above returned.
+            s.IsStartupEnabled = IsStartupEnabled;
+            s.IsAutoConnect = IsAutoConnect;
+            s.IsAutoConnectOnOpen = IsAutoConnectOnOpen;
             s.ShowLatencyInDetails = ShowLatencyInDetails;
             s.ShowAiUnlockInDetails = ShowAiUnlockInDetails;
             s.ShowGroupInDetails = ShowGroupInDetails;
@@ -401,6 +587,7 @@ namespace XrayUI.ViewModels
 
             RefreshDisplay(GlobalHotkeyStore.ToggleId);
             RefreshDisplay(GlobalHotkeyStore.RestoreId);
+            RefreshDisplay(GlobalHotkeyStore.RoutingId);
         }
 
         public void LoadDisplayOptions(AppSettings settings)
@@ -411,6 +598,15 @@ namespace XrayUI.ViewModels
             OpenServerFilterPanelOnStartup = settings.OpenServerFilterPanelOnStartup;
             _displaySettingsBaseline = (ShowLatencyInDetails, ShowAiUnlockInDetails, ShowGroupInDetails, OpenServerFilterPanelOnStartup);
         }
+
+        /// <summary>Shows the persisted autostart state. Internal write — displaying what
+        /// was saved must not re-register the task.</summary>
+        public void LoadStartup(AppSettings settings) => SetStartupInternal(() =>
+        {
+            IsStartupEnabled = settings.IsStartupEnabled;
+            IsAutoConnect    = settings.IsAutoConnect;
+            IsAutoConnectOnOpen = settings.IsAutoConnectOnOpen;
+        });
 
         public void LoadLanguage(AppSettings settings)
         {
