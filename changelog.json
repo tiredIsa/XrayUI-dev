@@ -1,6 +1,23 @@
 {
   "versions": [
     {
+      "version": "1.20.0",
+      "en": [
+        "Add configuration profiles: keep your own TUN and system-proxy config files and use them instead of the generated one.",
+        "Add route testing in the log window: see whether a domain or IP goes through the proxy, directly, or is blocked while connected.",
+        "Add a quick-access tray panel and a taskbar jump list with recent connections for connecting without opening the main window.",
+        "Apply routing, custom rules and DNS changes to a running TUN session without reconnecting, and add Clear all data in Personalize.",
+        "Protect settings from corruption after a failed load or a factory reset, update the GeoIP/GeoSite databases, and translate every new screen into Russian."
+      ],
+      "ru": [
+        "Добавлены профили конфигурации: свои файлы конфигов для TUN и системного прокси вместо сгенерированного.",
+        "Добавлена проверка маршрутов в окне логов: при подключении видно, идёт домен или IP через прокси, напрямую либо блокируется.",
+        "Добавлена панель быстрого доступа в трее и список недавних подключений на панели задач — подключение без открытия главного окна.",
+        "Изменения маршрутов, своих правил и DNS применяются к активной TUN-сессии без переподключения; в Персонализации появилось «Удалить все данные».",
+        "Настройки защищены от порчи после неудачной загрузки или сброса, обновлены базы GeoIP/GeoSite, все новые экраны переведены на русский."
+      ]
+    },
+    {
       "version": "1.19.7",
       "en": [
         "Verify tray icon registration and retry when Explorer is not ready at Windows logon or the icon disappears.",
