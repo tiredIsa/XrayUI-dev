@@ -83,16 +83,24 @@ Earlier unelevated manual `-test` attempts without the app's asset environment
 were not reproductions of this runtime panic; their missing-geodata and access
 errors must not be used as its cause.
 
-The bundled engine is now updated to [official Xray v26.6.27](https://github.com/XTLS/Xray-core/releases/tag/v26.6.27) (commit
-`45cf289`), the first published release after #6365. The release's TUN handler
+The bundled engine was first updated to [official Xray v26.6.27](https://github.com/XTLS/Xray-core/releases/tag/v26.6.27) (commit
+`45cf289`), the first published release after #6365; that release's TUN handler
 contains the nil `RemoteAddr()` guard. Both Wintun DLLs were already byte-for-
-byte identical to that release and were left unchanged. The updated executable
-hashes are:
+byte identical to that release and were left unchanged.
+
+The bundled engine is now [official Xray v26.11.9](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9) (commit
+`676eaf6`). From v26.10.21 the TUN inbound no longer uses gVisor: upstream switched it to
+Xray's built-in lightweight TCP/IP stack (#7130) and removed the nil `RemoteAddr()` guard
+together with the gVisor path that could return nil, so the crash mechanism above no longer
+exists. `DestinationFromAddr` still panics on an unknown address type, so the removal stays
+safe only while the built-in stack returns a non-nil address. Both Wintun DLLs are
+byte-for-byte identical to the v26.11.9 release and were left unchanged. The current
+executable hashes are:
 
 | File | SHA-256 |
 | --- | --- |
-| `Assets/engine/xray.exe` | `9C8A154CAD1DD295F6560D82114609DD845AB8EE6BDF846169F538A80D4463C2` |
-| `Assets/engine/arm64/xray.exe` | `FBFDE77079B252657A91C3EBB1D36AC211B11D97DDE798E305E7BBC4151F5BC0` |
+| `Assets/engine/xray.exe` | `1CA7A2CF61BA2C5D20B21A80D405B57933939751081CB289F07BD8DDF7CC3185` |
+| `Assets/engine/arm64/xray.exe` | `8AA488D8520E8FE1F73891BFEFFD70D621567544546FFF935D6795F2B64CB8BA` |
 
 The existing UI configuration uses standard Xray fields and remains compatible
 with the updated core. A UI auto-restart can recover a process exit but is not a
