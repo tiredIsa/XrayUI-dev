@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "1.20.1",
+      "en": [
+        "Bundle Xray 26.11.9 with the upstream security fixes for compromised root certificates and MPTCP.",
+        "The TUN inbound now uses Xray's built-in lightweight TCP/IP stack instead of gVisor (upstream change in 26.10.21)."
+      ],
+      "ru": [
+        "Обновлено ядро Xray до 26.11.9 с исправлениями безопасности: скомпрометированные корневые сертификаты и MPTCP.",
+        "Вход TUN теперь использует собственный лёгкий TCP/IP-стек Xray вместо gVisor (изменение в апстриме с 26.10.21)."
+      ]
+    },
+    {
       "version": "1.20.0",
       "en": [
         "Add configuration profiles: keep your own TUN and system-proxy config files and use them instead of the generated one.",
